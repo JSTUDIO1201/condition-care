@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
 <title>은진의 컨디션 케어</title>
 <link rel="manifest" href="manifest.json">
+<script src="./sync.js"></script>
 <meta name="application-name" content="은진의 컨디션 케어">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -4117,6 +4118,17 @@ window.addEventListener('resize', function(){
 });
 
 /* ================= boot ================= */
+window.__ccRepaint = function(){
+  try{
+    if(typeof renderHeader === 'function') renderHeader();
+    if(currentTab==='dash') renderDash();
+    else if(currentTab==='shot') renderShot();
+    else if(currentTab==='log') renderLog();
+    else if(currentTab==='inbody') renderInbody();
+    else if(currentTab==='rules') renderRules();
+  }catch(e){}
+};
+
 function boot(){
   seedOnce();
   loadSettings();
@@ -4134,7 +4146,7 @@ function boot(){
     else if(currentTab==='inbody') renderInbody();
   });
 }
-boot();
+(window.__ccSyncReady || Promise.resolve()).then(function(){ boot(); });
 
 })();
 </script>
