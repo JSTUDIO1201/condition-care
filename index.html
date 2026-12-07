@@ -8,7 +8,6 @@
 <meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
 <title>은진의 컨디션 케어</title>
 <link rel="manifest" href="manifest.json">
-<script src="./sync.js"></script>
 <meta name="application-name" content="은진의 컨디션 케어">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -2362,11 +2361,13 @@ function showTip(el, i, px, py){
 var IB_METRICS = [
   { k:'weight',  label:'체중',      unit:'kg',   dec:1, chip:false, good:null },
   { k:'muscle',  label:'골격근량',  unit:'kg',   dec:1, chip:true,  good:'up' },
+  { k:'smm',     label:'근육량',    unit:'kg',   dec:1, chip:true,  good:'up' },
   { k:'fat',     label:'체지방량',  unit:'kg',   dec:1, chip:true,  good:'down' },
   { k:'fatPct',  label:'체지방률',  unit:'%',    dec:1, chip:true,  good:'down' },
   { k:'protein', label:'단백질',    unit:'kg',   dec:2, chip:true,  good:'up' },
   { k:'mineral', label:'무기질',    unit:'kg',   dec:2, chip:true,  good:'up' },
   { k:'water',   label:'체수분',    unit:'L',    dec:1, chip:true,  good:'up' },
+  { k:'waterPct',label:'체수분률',  unit:'%',    dec:1, chip:true,  good:'up' },
   { k:'bmr',     label:'기초대사량', unit:'kcal', dec:0, chip:false, good:'up' },
   { k:'bmi',     label:'BMI',       unit:'',     dec:1, chip:false, good:null }
 ];
@@ -2707,7 +2708,7 @@ function openInbodySheet(date){
   body += '<button type="button" class="rm" id="ibPhotoRm" data-action="ib-photo-clear"'+(sheetState.photo ? '' : ' hidden')+'>빼기</button>';
   body += '</div><p class="hint">사진은 900px·JPEG로 줄여 담아요. 미리보기를 누르면 크게 볼 수 있어요.</p></div>';
 
-  [['weight','muscle'], ['fat','fatPct'], ['water','protein'], ['mineral','bmr']].forEach(function(pair){
+  [['weight','muscle'], ['smm','fat'], ['fatPct','water'], ['waterPct','protein'], ['mineral','bmr']].forEach(function(pair){
     body += '<div class="row2">';
     pair.forEach(function(k){
       var m = metricDef(k);
@@ -4146,9 +4147,304 @@ function boot(){
     else if(currentTab==='inbody') renderInbody();
   });
 }
-(window.__ccSyncReady || Promise.resolve()).then(function(){ boot(); });
+boot();
 
 })();
 </script>
+<script>
+/* ===== 컨디션 케어 — 기기 간 동기화 + 인바디 사진 자동 입력 (2026-12-08) ===== */
+(function () {
+  'use strict';
+
+  /* ---------- 1. 기기 간 동기화 ---------- */
+  var CLOUD = 'https://loa-sync-default-rtdb.asia-southeast1.firebasedatabase.app/condition.json';
+  var PREFIX = 'cc.';
+  var dirty = {}, timer = null, applying = false, lastSaved = null;
+  var ls = window.localStorage;
+  var origSet = ls.setItem.bind(ls), origGet = ls.getItem.bind(ls), origRemove = ls.removeItem.bind(ls);
+
+  function readLocal(k) { try { return origGet(k); } catch (e) { return null; } }
+  function writeLocal(k, raw) { try { origSet(k, raw); } catch (e) {} }
+
+  function collect() {
+    var out = {};
+    try {
+      for (var i = 0; i < ls.length; i++) {
+        var k = ls.key(i);
+        if (k && k.indexOf(PREFIX) === 0) out[k] = origGet(k);
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  function repaint() {
+    try {
+      if (typeof window.__ccRepaint === 'function') window.__ccRepaint();
+    } catch (e) {}
+  }
+
+  function applyRemote(remote, force) {
+    if (!remote || !remote.data) return 0;
+    var n = 0;
+    applying = true;
+    for (var k in remote.data) {
+      if (!Object.prototype.hasOwnProperty.call(remote.data, k)) continue;
+      if (!force && dirty[k]) continue;
+      var raw = remote.data[k];
+      if (readLocal(k) !== raw) { writeLocal(k, raw); n++; }
+    }
+    applying = false;
+    if (n) repaint();
+    return n;
+  }
+
+  function push() {
+    var mine = {}, k;
+    for (k in dirty) if (Object.prototype.hasOwnProperty.call(dirty, k)) mine[k] = readLocal(k);
+    if (!Object.keys(mine).length) return;
+    fetch(CLOUD + '?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (remote) {
+        var base = (remote && remote.data) ? remote.data : {}, merged = {}, key;
+        for (key in base) if (Object.prototype.hasOwnProperty.call(base, key)) merged[key] = base[key];
+        for (key in mine) if (Object.prototype.hasOwnProperty.call(mine, key)) {
+          if (mine[key] === null) delete merged[key]; else merged[key] = mine[key];
+        }
+        var stamp = new Date().toISOString();
+        return fetch(CLOUD, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ v: 1, savedAt: stamp, data: merged })
+        }).then(function (r) { if (r.ok) { dirty = {}; lastSaved = stamp; } return r.ok; });
+      })
+      .catch(function () {});
+  }
+
+  function queue() { clearTimeout(timer); timer = setTimeout(push, 1200); }
+
+  ls.setItem = function (k, v) {
+    var r = origSet(k, v);
+    if (!applying && String(k).indexOf(PREFIX) === 0) { dirty[k] = 1; queue(); }
+    return r;
+  };
+  ls.removeItem = function (k) {
+    origRemove(k);
+    if (!applying && String(k).indexOf(PREFIX) === 0) { dirty[k] = -1; queue(); }
+  };
+
+  function pullOnce(force) {
+    return fetch(CLOUD + '?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (remote) {
+        var has = remote && remote.data && Object.keys(remote.data).length;
+        if (has) { lastSaved = remote.savedAt || null; applyRemote(remote, force); }
+        else if (force) { for (var k in collect()) dirty[k] = 1; queue(); }
+        return true;
+      });
+  }
+
+  if (typeof EventSource !== 'undefined') {
+    var es = null, retry = null;
+    function open() {
+      if (es) return;
+      try { es = new EventSource(CLOUD); } catch (e) { return; }
+      es.addEventListener('put', function (ev) {
+        try {
+          var o = JSON.parse(ev.data);
+          if (!o || !o.data || !o.data.data) return;
+          if (o.data.savedAt === lastSaved) return;
+          lastSaved = o.data.savedAt;
+          applyRemote(o.data, false);
+        } catch (e) {}
+      });
+      es.onerror = function () {
+        try { es.close(); } catch (e) {}
+        es = null; clearTimeout(retry); retry = setTimeout(open, 5000);
+      };
+    }
+    open();
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { if (Object.keys(dirty).length) push(); return; }
+      open(); pullOnce(false);
+    });
+    window.addEventListener('beforeunload', function () { if (Object.keys(dirty).length) push(); });
+  }
+
+  /* 앱이 시작된 뒤 한 번 받아 온다 (앱이 먼저 그려져도 곧 최신으로 맞춰진다) */
+  setTimeout(function () { pullOnce(false); }, 60);
+  window.__ccSyncNow = function () { return pullOnce(false); };
+
+  /* ---------- 2. 인바디 결과지 사진 자동 입력 ---------- */
+  /* 숫자 뒤에 붙은 단위를 보고 항목을 가른다.
+     결과지마다 이름표가 달라서(근육량/골격근량, 골질량/무기질) 이름만으로는 부족하다. */
+  var LABELS = [
+    { k:'muscle',  re:/근\s*육\s*량/ },
+    { k:'smm',     re:/골\s*격\s*근\s*량/ },
+    { k:'fat',     re:/체\s*지\s*방\s*량/ },
+    { k:'fatPct',  re:/체\s*지\s*방\s*률/ },
+    { k:'waterPct',re:/수\s*분/ },
+    { k:'protein', re:/단\s*백\s*질/ },
+    { k:'mineral', re:/(?:골\s*질\s*량|무\s*기\s*질)/ },
+    { k:'bmr',     re:/기\s*초\s*대\s*사/ },
+    { k:'bmi',     re:/BMI/i },
+    { k:'weight',  re:/체\s*중/ }
+  ];
+  var PAIRS = /([0-9]{1,4}(?:[.,][0-9]{1,3})?)\s*(kg|kcal|%|L)?/gi;
+
+    function toNum(s) {
+    if (s == null) return null;
+    var n = Number(String(s).replace(',', '.'));
+    return isFinite(n) ? n : null;
+  }
+
+  function parseInbody(text) {
+    var flat = String(text || '')
+      .replace(/\u00a0/g, ' ')
+      .replace(/\s+/g, ' ');
+    var hits = [], m;
+    PAIRS.lastIndex = 0;
+    while ((m = PAIRS.exec(flat)) !== null) {
+      var v = toNum(m[1]);
+      if (v == null) continue;
+      hits.push({ v: v, unit: (m[2] || '').toLowerCase(), at: m.index });
+    }
+    var out = {}, used = {}, found = 0;
+    hits.forEach(function (h) {
+      /* 이 숫자 앞쪽 30글자 안에서 가장 가까운 이름표를 찾는다 */
+      var from = Math.max(0, h.at - 30);
+      var before = flat.slice(from, h.at);
+      var best = null, bestAt = -1;
+      LABELS.forEach(function (L) {
+        var mm = before.match(L.re);
+        if (mm && mm.index > bestAt) { bestAt = mm.index; best = L.k; }
+      });
+      if (!best || used[best]) return;
+      /* 단위가 있으면 % 는 비율 칸, kcal 는 기초대사량 쪽으로 바로잡는다 */
+      if (h.unit === '%' && (best === 'waterPct' || best === 'fatPct')) best = best;
+      if (h.unit === 'kcal') best = 'bmr';
+      if (h.unit === 'kg' && best === 'waterPct') best = 'water';
+      out[best] = h.v;
+      used[best] = 1;
+      found++;
+    });
+    return { values: out, found: found };
+  }
+
+  function fillInbodySheet(values) {
+    var map = { weight: 'ib_weight', muscle: 'ib_muscle', smm: 'ib_smm', fat: 'ib_fat',
+      fatPct: 'ib_fatPct', waterPct: 'ib_waterPct', protein: 'ib_protein',
+      mineral: 'ib_mineral', bmr: 'ib_bmr', bmi: 'ib_bmi', water: 'ib_water' };
+    var n = 0;
+    for (var k in values) {
+      if (!Object.prototype.hasOwnProperty.call(values, k)) continue;
+      var el = document.getElementById(map[k]);
+      if (!el) continue;
+      var dec = (k === 'protein' || k === 'mineral') ? 2 : (k === 'bmr' ? 0 : 1);
+      el.value = dec > 1 ? Number(values[k]).toFixed(2) : (dec === 0 ? String(Math.round(values[k])) : Number(values[k]).toFixed(1));
+      n++;
+      el.style.background = '#E2F1EC';
+      (function (e) { setTimeout(function () { e.style.background = ''; }, 2500); })(el);
+    }
+    return n;
+  }
+
+  function loadTesseract() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    if (window.__ccTessLoading) return window.__ccTessLoading;
+    window.__ccTessLoading = new Promise(function (res, rej) {
+      var s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+      s.onload = function () { res(window.Tesseract); };
+      s.onerror = function () { rej(new Error('내려받기 실패')); };
+      document.head.appendChild(s);
+    });
+    return window.__ccTessLoading;
+  }
+
+  var ocrBusy = false;
+  function runOcr(src) {
+    if (ocrBusy) return;
+    ocrBusy = true;
+    var btn = document.getElementById('ibOcrBtn');
+    var box = document.getElementById('ibOcrMsg');
+    function say(t) { if (box) box.textContent = t; }
+    if (btn) { btn.disabled = true; btn.textContent = '읽는 중…'; }
+    say('글자를 읽는 중이에요. 처음엔 준비하느라 조금 걸려요.');
+
+    loadTesseract()
+      .then(function (T) {
+        return T.recognize(src, 'kor+eng', {
+          logger: function (m) {
+            if (m && m.status === 'recognizing text') {
+              say('읽는 중… ' + Math.round((m.progress || 0) * 100) + '%');
+            }
+          }
+        });
+      })
+      .then(function (r) {
+        var text = (r && r.data && r.data.text) || '';
+        var p = parseInbody(text);
+        if (!p.found) {
+          say('숫자를 찾지 못했어요. 사진이 흐리면 다시 찍어 주세요. (직접 입력해도 돼요)');
+        } else {
+          var n = fillInbodySheet(p.values);
+          say(n + '개 항목을 채웠어요. 틀린 값은 고쳐 주세요.');
+        }
+      })
+      .catch(function (e) {
+        say('사진을 읽지 못했어요. 인터넷이 필요해요. (직접 입력해도 돼요)');
+      })
+      .then(function () {
+        ocrBusy = false;
+        if (btn) { btn.disabled = false; btn.textContent = '📷 사진에서 자동 입력'; }
+      });
+  }
+
+  window.__ccOcrFromDataUrl = runOcr;
+  window.__ccParseInbody = parseInbody;
+
+  /* 사진을 고르면 자동으로 읽기 시작한다 */
+  document.addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (t && t.id === 'ibPhoto') {
+      setTimeout(function () {
+        var prev = document.getElementById('ibPhotoPrev');
+        if (prev && prev.src && prev.src.indexOf('data:image') === 0) runOcr(prev.src);
+      }, 700);
+    }
+  }, true);
+
+  /* 시트에 안내 줄과 버튼을 붙인다 */
+  var tries = 0;
+  var hookTimer = setInterval(function () {
+    var photoBox = document.querySelector('.ib-photo');
+    if (!photoBox) { if (++tries > 200) clearInterval(hookTimer); return; }
+    clearInterval(hookTimer);
+    if (document.getElementById('ibOcrMsg')) return;
+    var hint = document.createElement('p');
+    hint.className = 'hint';
+    hint.id = 'ibOcrMsg';
+    hint.textContent = '사진을 고르면 결과지 글자를 읽어 칸을 채워요.';
+    photoBox.parentNode.insertBefore(hint, photoBox.nextSibling);
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.id = 'ibOcrBtn';
+    b.className = 'btn ghost sm';
+    b.textContent = '📷 사진에서 자동 입력';
+    b.style.marginTop = '6px';
+    b.addEventListener('click', function () {
+      var prev = document.getElementById('ibPhotoPrev');
+      if (prev && prev.src && prev.src.indexOf('data:image') === 0) runOcr(prev.src);
+      else if (document.getElementById('ibOcrMsg')) {
+        document.getElementById('ibOcrMsg').textContent = '먼저 사진을 골라 주세요.';
+      }
+    });
+    hint.parentNode.insertBefore(b, hint.nextSibling);
+  }, 400);
+})();
+</script>
+
 </body>
 </html>
