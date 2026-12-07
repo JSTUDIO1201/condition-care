@@ -1836,7 +1836,7 @@ function renderDash(){
   html += '<div class="hero-main">';
   html += '<div class="hero-block"><p class="hero-lbl">현재 용량</p><p class="hero-dose num">'+fmtDose(settings.currentDose)+'<span>mg</span></p></div>';
   html += '<div class="hero-block right"><p class="hero-lbl">체중</p><p class="hero-w num"><span class="s">'+w0(sw)+'</span><span class="ar">→</span><strong>'+w0(last?last.w:sw)+'</strong><span class="u">kg</span></p>';
-  html += '<p class="hero-diff num">'+(diff<=0?'':'+')+diff.toFixed(1)+' kg <span>('+pct.toFixed(1)+'%)</span></p></div>';
+  html += '<p class="hero-diff num">'+(pts.length? ((diff<=0?'':'+')+diff.toFixed(1)+' kg <span>('+pct.toFixed(1)+'%)</span>') : '첫 체중을 기록해 보세요')+'</p></div>';
   html += '</div>';
   html += '<div class="hero-tags">';
   if(shot.today){
@@ -1844,7 +1844,7 @@ function renderDash(){
   } else {
     html += '<span class="htag">💉 '+fmtKoShort(shot.date)+' 20시 이후 투약 · D-'+shot.days+'</span>';
   }
-  html += '<span class="htag">'+(lastIsToday?'오늘 체중 기록됨':'최근 '+fmtMd(last?last.date:today)+' '+w0(last?last.w:sw)+' kg')+'</span>';
+  html += '<span class="htag">'+(last? (lastIsToday?'오늘 체중 기록됨':'최근 '+fmtMd(last.date)+' '+w0(last.w)+' kg') : '체중 기록 전')+'</span>';
   html += '</div>';
   html += '</div>';
 
@@ -1854,7 +1854,7 @@ function renderDash(){
   /* 체중 변화 — 증상 흐름 아래 */
   html += '<div class="card chartcard">';
   html += '<div class="card-h"><div><p class="card-t">체중 변화</p><p class="card-sub">'+fmtKoShort(START_DATE)+' 시작 · '+(pts.length? n1(sw)+' kg' : '기록 없음')+' · 총 '+pts.length+'일 기록</p></div>';
-  html += '<span class="delta'+(diff>0?' pos':'')+'">'+(diff<=0?'':'+')+diff.toFixed(1)+' kg</span></div>';
+  html += '<span class="delta'+(diff>0?' pos':'')+'">'+(pts.length? ((diff<=0?'':'+')+diff.toFixed(1)+' kg') : '')+'</span></div>';
   html += wControlsHTML();
   html += '<div class="chart" id="chartBox"><svg id="chartSvg" role="img" aria-label="체중 변화 그래프"></svg><div class="tip" id="chartTip" hidden></div></div>';
   html += '<div class="chart-legend" id="chartLegend"></div>';
