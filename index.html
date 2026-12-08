@@ -4165,6 +4165,10 @@ function applyStartDate(){
   }catch(e){}
   return true;
 }
+/* 다시 그려야 하는지 — 값이 바뀌었거나 시작일이 아직 안 맞을 때만(입력 중인 칸을 건드리지 않게) */
+window.__ccStartNeedsFix = function(){
+  try{ return computeStartDate() !== START_DATE; }catch(e){ return false; }
+};
 /* 다른 기기 값이 들어온 뒤: 메모리 캐시(LOGS·settings)를 비우고 처음부터 다시 그려요.
    캐시를 그대로 두면 화면이 옛 값으로 남습니다. */
 window.__ccRepaint = function(){
@@ -4291,8 +4295,9 @@ boot();
       if (readLocal(k) !== raw) { writeLocal(k, raw); n++; }
     }
     applying = false;
-    /* 값이 하나도 안 바뀌었어도 한 번 다시 그리게 해요 — 시작일·주차·헤더를 원격 기록에 맞추기 위해 */
-    repaint();
+    /* 값이 바뀌었거나 시작일이 아직 안 맞을 때만 다시 그려요 (입력 중인 칸을 건드리지 않게) */
+    var stale = (typeof window.__ccStartNeedsFix === 'function') ? window.__ccStartNeedsFix() : false;
+    if (n || stale) repaint();
     return n;
   }
 
