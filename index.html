@@ -4183,14 +4183,34 @@ boot();
     } catch (e) {}
   }
 
-  function applyRemote(remote, force) {
-    if (!remote || !remote.data) return 0;
+  /* Firebase 실시간 저장소는 키에 점(.)을 허용하지 않는다. 이 앱의 값 키는
+     `cc.inbody.2026-12-07` 처럼 점이 들어 있어 모양 그대로 저장하면 거부된다(HTTP 400).
+     그래서 값들을 문자열 하나(blob)에 담아 저장한다. 피클 미니앱(app.py)과 같은 모양이라
+     두 앱이 같은 칸을 함께 읽고 쓸 수 있다.
+       저장 모양 { v:2, savedAt:'…', blob:'{"cc.inbody.2026-12-07":"…", …}' }
+     옛 모양(data 가 객체)이 남아 있어도 읽을 수 있게 같이 받아 준다. */
+  function unpack(remote) {
+    if (!remote || typeof remote !== 'object') return null;
+    var data = null;
+    if (typeof remote.blob === 'string') {
+      try { data = JSON.parse(remote.blob); } catch (e) { data = null; }
+    }
+    if ((!data || typeof data !== 'object') && remote.data && typeof remote.data === 'object') {
+      data = remote.data;
+    }
+    if (!data || typeof data !== 'object') return null;
+    return { data: data, savedAt: remote.savedAt || null };
+  }
+
+  function applyRemote(data, force) {
+    if (!data) return 0;
     var n = 0;
     applying = true;
-    for (var k in remote.data) {
-      if (!Object.prototype.hasOwnProperty.call(remote.data, k)) continue;
+    for (var k in data) {
+      if (!Object.prototype.hasOwnProperty.call(data, k)) continue;
       if (!force && dirty[k]) continue;
-      var raw = remote.data[k];
+      var raw = data[k];
+      if (typeof raw !== 'string') continue;
       if (readLocal(k) !== raw) { writeLocal(k, raw); n++; }
     }
     applying = false;
@@ -4206,7 +4226,7 @@ boot();
       .then(function (r) { return r.ok ? r.json() : null; })
       .catch(function () { return null; })
       .then(function (remote) {
-        var base = (remote && remote.data) ? remote.data : {}, merged = {}, key;
+        var base = (unpack(remote) || {}).data || {}, merged = {}, key;
         for (key in base) if (Object.prototype.hasOwnProperty.call(base, key)) merged[key] = base[key];
         for (key in mine) if (Object.prototype.hasOwnProperty.call(mine, key)) {
           if (mine[key] === null) delete merged[key]; else merged[key] = mine[key];
@@ -4215,7 +4235,7 @@ boot();
         return fetch(CLOUD, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ v: 1, savedAt: stamp, data: merged })
+          body: JSON.stringify({ v: 2, savedAt: stamp, blob: JSON.stringify(merged) })
         }).then(function (r) { if (r.ok) { dirty = {}; lastSaved = stamp; } return r.ok; });
       })
       .catch(function () {});
@@ -4238,8 +4258,9 @@ boot();
       .then(function (r) { return r.ok ? r.json() : null; })
       .catch(function () { return null; })
       .then(function (remote) {
-        var has = remote && remote.data && Object.keys(remote.data).length;
-        if (has) { lastSaved = remote.savedAt || null; applyRemote(remote, force); }
+        var pack = unpack(remote);
+        var has = pack && pack.data && Object.keys(pack.data).length;
+        if (has) { lastSaved = pack.savedAt || null; applyRemote(pack.data, force); }
         else if (force) { for (var k in collect()) dirty[k] = 1; queue(); }
         return true;
       });
@@ -4253,10 +4274,12 @@ boot();
       es.addEventListener('put', function (ev) {
         try {
           var o = JSON.parse(ev.data);
-          if (!o || !o.data || !o.data.data) return;
-          if (o.data.savedAt === lastSaved) return;
-          lastSaved = o.data.savedAt;
-          applyRemote(o.data, false);
+          if (!o || !o.data) return;
+          var pack = unpack(o.data);
+          if (!pack) return;
+          if (pack.savedAt && pack.savedAt === lastSaved) return;
+          lastSaved = pack.savedAt;
+          applyRemote(pack.data, false);
         } catch (e) {}
       });
       es.onerror = function () {
@@ -4280,8 +4303,8 @@ boot();
   /* 숫자 뒤에 붙은 단위를 보고 항목을 가른다.
      결과지마다 이름표가 달라서(근육량/골격근량, 골질량/무기질) 이름만으로는 부족하다. */
   var LABELS = [
-    { k:'muscle',  re:/근\s*육\s*량/ },
-    { k:'smm',     re:/골\s*격\s*근\s*량/ },
+    { k:'muscle',  re:/골\s*격\s*근\s*량/ },
+    { k:'smm',     re:/근\s*육\s*량/ },
     { k:'fat',     re:/체\s*지\s*방\s*량/ },
     { k:'fatPct',  re:/체\s*지\s*방\s*률/ },
     { k:'waterPct',re:/수\s*분/ },
@@ -4416,33 +4439,48 @@ boot();
     }
   }, true);
 
-  /* 시트에 안내 줄과 버튼을 붙인다 */
-  var tries = 0;
-  var hookTimer = setInterval(function () {
+  /* 시트에 안내 줄과 버튼을 붙인다.
+     시트는 열 때마다 내용을 새로 그리므로, 한 번 붙이고 끝내면 두 번째로 열 때 버튼이 사라진다.
+     그래서 화면이 바뀔 때마다(MutationObserver) 확인해 없으면 다시 붙이고,
+     관측이 놓친 경우를 위해 느린 확인(1초)을 함께 둔다. 여러 번 불려도 같은 자리에 한 번만 붙는다. */
+  function ensureOcrHook() {
     var photoBox = document.querySelector('.ib-photo');
-    if (!photoBox) { if (++tries > 200) clearInterval(hookTimer); return; }
-    clearInterval(hookTimer);
-    if (document.getElementById('ibOcrMsg')) return;
-    var hint = document.createElement('p');
+    if (!photoBox) return;
+    var hint = document.getElementById('ibOcrMsg');
+    var btn = document.getElementById('ibOcrBtn');
+    if (hint && btn) return;                       /* 이미 붙어 있다 */
+    if (hint && hint.parentNode) hint.parentNode.removeChild(hint);
+    if (btn && btn.parentNode) btn.parentNode.removeChild(btn);
+
+    hint = document.createElement('p');
     hint.className = 'hint';
     hint.id = 'ibOcrMsg';
     hint.textContent = '사진을 고르면 결과지 글자를 읽어 칸을 채워요.';
     photoBox.parentNode.insertBefore(hint, photoBox.nextSibling);
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.id = 'ibOcrBtn';
-    b.className = 'btn ghost sm';
-    b.textContent = '📷 사진에서 자동 입력';
-    b.style.marginTop = '6px';
-    b.addEventListener('click', function () {
+
+    btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'ibOcrBtn';
+    btn.className = 'btn ghost sm';
+    btn.textContent = '📷 사진에서 자동 입력';
+    btn.style.marginTop = '6px';
+    btn.addEventListener('click', function () {
       var prev = document.getElementById('ibPhotoPrev');
       if (prev && prev.src && prev.src.indexOf('data:image') === 0) runOcr(prev.src);
-      else if (document.getElementById('ibOcrMsg')) {
-        document.getElementById('ibOcrMsg').textContent = '먼저 사진을 골라 주세요.';
+      else {
+        var msg = document.getElementById('ibOcrMsg');
+        if (msg) msg.textContent = '먼저 사진을 골라 주세요.';
       }
     });
-    hint.parentNode.insertBefore(b, hint.nextSibling);
-  }, 400);
+    hint.parentNode.insertBefore(btn, hint.nextSibling);
+  }
+
+  ensureOcrHook();
+  if (typeof MutationObserver !== 'undefined') {
+    var hookObs = new MutationObserver(function () { ensureOcrHook(); });
+    hookObs.observe(document.body, { childList: true, subtree: true });
+  }
+  setInterval(ensureOcrHook, 1000);
 })();
 </script>
 
