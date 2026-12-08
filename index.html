@@ -733,14 +733,39 @@ input[type=date]{min-height:40px}
 'use strict';
 
 /* ================= constants ================= */
-/* 1주차 시작일 — 이 기기에서 처음 연 날로 잡고, 그 뒤로는 저장된 값을 써요. */
-var START_DATE = (function(){
-  try { var s = localStorage.getItem('cc.start'); if(s) return s; } catch(e){}
-  var d = new Date();
-  var t = d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
-  try { localStorage.setItem('cc.start', t); } catch(e){}
-  return t;
-})();
+/* 1주차 시작일 — 저장된 기록(cc.dose·cc.inbody·cc.log·cc.visit·cc.check) 중 가장 빠른 날짜.
+   저장된 cc.start 가 더 이르면 그 값을 써요. 기록이 하나도 없을 때만 오늘로 잡습니다.
+   빈 기기로 열어도, 다른 기기 기록이 늦게 도착해도 1일차·주차가 어긋나지 않게
+   데이터를 받아 온 뒤 applyStartDate() 로 다시 계산해요. */
+var START_MIN = null;   /* 기록이 하나도 없을 때 쓰는 바닥값 (공개 저장소라 날짜를 박지 않아요) */
+function validYmd(s){ return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s); }
+function earliestRecordDate(){
+  var min = null;
+  try{
+    for(var i=0;i<localStorage.length;i++){
+      var k = localStorage.key(i);
+      if(!k) continue;
+      var m = String(k).match(/^cc\.(?:dose|inbody|log|visit|check)\.(\d{4}-\d{2}-\d{2})$/);
+      if(!m) continue;
+      if(!min || m[1] < min) min = m[1];
+    }
+  }catch(e){}
+  return min;
+}
+function computeStartDate(){
+  var today = todayYmd();
+  var saved = null;
+  try{ saved = localStorage.getItem('cc.start'); }catch(e){}
+  if(!validYmd(saved) || saved > today) saved = null;
+  var early = earliestRecordDate();
+  if(validYmd(START_MIN) && (!early || START_MIN < early)) early = START_MIN;
+  var start = saved;
+  if(early && (!start || early < start)) start = early;
+  if(!start) start = today;
+  return start;
+}
+var START_DATE = computeStartDate();
+try{ if(localStorage.getItem('cc.start') !== START_DATE) localStorage.setItem('cc.start', START_DATE); }catch(e){}
 var DOW = ['일','월','화','수','목','금','토'];
 var DOSE_OPTIONS = [2.5,5,7.5,10,12.5,15];
 var SITES = ['왼배','오른배','왼허벅지','오른허벅지'];
@@ -795,16 +820,27 @@ var K = {
   inbody:function(d){ return 'cc.inbody.'+d; },
   recent:'cc.recentMeals'
 };
+/* 저장할 때마다 동기화 쪽에 알려요. 저장소 메서드를 바꿔 끼우는(monkey patch) 방식은
+   iOS 사파리와 피클 미니앱의 localStorage 가 대입을 '값 저장'으로 받아 버려 깨져요.
+   그래서 값이 바뀌는 지점에서 직접 훅을 부릅니다. */
+function ccNotify(k, removed){
+  try{
+    if(removed){ if(typeof window.__ccOnRemove === 'function') window.__ccOnRemove(k); }
+    else if(typeof window.__ccOnSave === 'function') window.__ccOnSave(k);
+  }catch(e){}
+}
 var store = {
   get:function(k,fb){
     try { var v=localStorage.getItem(k); return v==null? fb : JSON.parse(v); }
     catch(e){ return fb; }
   },
   set:function(k,v,quiet){
-    try { localStorage.setItem(k, JSON.stringify(v)); return true; }
+    try { localStorage.setItem(k, JSON.stringify(v)); }
     catch(e){ if(!quiet) toast('저장 공간이 부족해 저장하지 못했어요'); return false; }
+    ccNotify(k, false);
+    return true;
   },
-  remove:function(k){ try{ localStorage.removeItem(k); }catch(e){} }
+  remove:function(k){ try{ localStorage.removeItem(k); }catch(e){} ccNotify(k, true); }
 };
 
 /* ================= seed ================= */
@@ -4119,9 +4155,25 @@ window.addEventListener('resize', function(){
 });
 
 /* ================= boot ================= */
+/* 시작일을 지금 저장된 기록으로 다시 계산하고, 바뀌면 cc.start 도 함께 고쳐요(다른 기기에도 알림). */
+function applyStartDate(){
+  var s = computeStartDate();
+  if(s === START_DATE) return false;
+  START_DATE = s;
+  try{
+    if(localStorage.getItem('cc.start') !== s){ localStorage.setItem('cc.start', s); ccNotify('cc.start', false); }
+  }catch(e){}
+  return true;
+}
+/* 다른 기기 값이 들어온 뒤: 메모리 캐시(LOGS·settings)를 비우고 처음부터 다시 그려요.
+   캐시를 그대로 두면 화면이 옛 값으로 남습니다. */
 window.__ccRepaint = function(){
   try{
-    if(typeof renderHeader === 'function') renderHeader();
+    flushAll();          /* 아직 저장 안 된 편집은 먼저 localStorage 로 */
+    LOGS = {};
+    loadSettings();
+    applyStartDate();
+    renderHeader();
     if(currentTab==='dash') renderDash();
     else if(currentTab==='shot') renderShot();
     else if(currentTab==='log') renderLog();
@@ -4161,22 +4213,47 @@ boot();
   var PREFIX = 'cc.';
   var dirty = {}, timer = null, applying = false, lastSaved = null;
   var ls = window.localStorage;
-  var origSet = ls.setItem.bind(ls), origGet = ls.getItem.bind(ls), origRemove = ls.removeItem.bind(ls);
 
-  function readLocal(k) { try { return origGet(k); } catch (e) { return null; } }
-  function writeLocal(k, raw) { try { origSet(k, raw); } catch (e) {} }
+  /* 저장소 메서드는 Storage.prototype 에서 곧바로 꺼내요. 이 기기의 localStorage 에
+     `setItem` 같은 이름의 값이 남아 있어도(예전 판이 남긴 찌꺼기) 영향받지 않습니다. */
+  function nativeFn(name){
+    var p = (window.Storage && window.Storage.prototype) || null;
+    try { if(p && typeof p[name] === 'function') return p[name].bind(ls); } catch (e) {}
+    try { if(ls && typeof ls[name] === 'function') return ls[name].bind(ls); } catch (e) {}
+    return null;
+  }
+  var natGet = nativeFn('getItem'), natSet = nativeFn('setItem'), natRemove = nativeFn('removeItem'), natKey = nativeFn('key');
+
+  function readLocal(k) { try { return natGet ? natGet(k) : null; } catch (e) { return null; } }
+  function writeLocal(k, raw) { try { if (natSet) natSet(k, raw); } catch (e) {} }
+  function removeLocal(k) { try { if (natRemove) natRemove(k); } catch (e) {} }
+
+  /* 예전 판이 저장소에 남긴 찌꺼기(`setItem`·`removeItem` 이라는 이름으로 함수 본문이 저장된 값)를 치워요. */
+  try {
+    ['setItem', 'removeItem', 'getItem', 'key', 'clear'].forEach(function (n) {
+      var junk = readLocal(n);
+      if (junk && junk.indexOf('function') === 0) removeLocal(n);
+    });
+  } catch (e) {}
+  /* 찌꺼기를 치운 뒤에는 원래 메서드가 다시 보여요. 못 잡았으면 여기서 한 번 더 찾아요. */
+  if (!natGet || !natSet || !natRemove || !natKey) {
+    natGet = nativeFn('getItem'); natSet = nativeFn('setItem');
+    natRemove = nativeFn('removeItem'); natKey = nativeFn('key');
+  }
 
   function collect() {
     var out = {};
     try {
-      for (var i = 0; i < ls.length; i++) {
-        var k = ls.key(i);
-        if (k && k.indexOf(PREFIX) === 0) out[k] = origGet(k);
+      var n = Number(ls.length) || 0;
+      for (var i = 0; i < n; i++) {
+        var k = natKey ? natKey(i) : null;
+        if (k && k.indexOf(PREFIX) === 0) out[k] = readLocal(k);
       }
     } catch (e) {}
     return out;
   }
 
+  /* 앱 본문이 다시 그리게 해요. __ccRepaint 는 메모리 캐시까지 비우고 그리는 전체 새로고침입니다. */
   function repaint() {
     try {
       if (typeof window.__ccRepaint === 'function') window.__ccRepaint();
@@ -4214,7 +4291,8 @@ boot();
       if (readLocal(k) !== raw) { writeLocal(k, raw); n++; }
     }
     applying = false;
-    if (n) repaint();
+    /* 값이 하나도 안 바뀌었어도 한 번 다시 그리게 해요 — 시작일·주차·헤더를 원격 기록에 맞추기 위해 */
+    repaint();
     return n;
   }
 
@@ -4228,6 +4306,9 @@ boot();
       .then(function (remote) {
         var base = (unpack(remote) || {}).data || {}, merged = {}, key;
         for (key in base) if (Object.prototype.hasOwnProperty.call(base, key)) merged[key] = base[key];
+        /* 시작일은 더 이른 쪽을 남겨요 — 빈 기기가 오늘로 잡아 둔 값이 기존 기록의 시작일을 밀어내지 않게 */
+        var rs = base['cc.start'], ms = mine['cc.start'];
+        if (typeof rs === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rs) && typeof ms === 'string' && rs < ms) mine['cc.start'] = rs;
         for (key in mine) if (Object.prototype.hasOwnProperty.call(mine, key)) {
           if (mine[key] === null) delete merged[key]; else merged[key] = mine[key];
         }
@@ -4243,14 +4324,18 @@ boot();
 
   function queue() { clearTimeout(timer); timer = setTimeout(push, 1200); }
 
-  ls.setItem = function (k, v) {
-    var r = origSet(k, v);
-    if (!applying && String(k).indexOf(PREFIX) === 0) { dirty[k] = 1; queue(); }
-    return r;
+  /* 앱 본문(store.set · store.remove)이 저장 직후 부르는 훅.
+     저장소 메서드를 바꿔 끼우는 방식은 iOS 사파리와 피클 미니앱에서 대입이 '값 저장'으로
+     처리되어 조용히 실패하고, 다음 로드에서 `ls.setItem.bind` 가 죽어 동기화가 통째로 멈춰요. */
+  window.__ccOnSave = function (k) {
+    if (applying) return;
+    k = String(k == null ? '' : k);
+    if (k.indexOf(PREFIX) === 0) { dirty[k] = 1; queue(); }
   };
-  ls.removeItem = function (k) {
-    origRemove(k);
-    if (!applying && String(k).indexOf(PREFIX) === 0) { dirty[k] = -1; queue(); }
+  window.__ccOnRemove = function (k) {
+    if (applying) return;
+    k = String(k == null ? '' : k);
+    if (k.indexOf(PREFIX) === 0) { dirty[k] = -1; queue(); }
   };
 
   function pullOnce(force) {
@@ -4262,6 +4347,7 @@ boot();
         var has = pack && pack.data && Object.keys(pack.data).length;
         if (has) { lastSaved = pack.savedAt || null; applyRemote(pack.data, force); }
         else if (force) { for (var k in collect()) dirty[k] = 1; queue(); }
+        else { repaint(); }
         return true;
       });
   }
