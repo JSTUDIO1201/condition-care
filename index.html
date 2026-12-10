@@ -170,6 +170,39 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .wnav .mid.dmode span{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.4}
 .wnav .mid.dmode span em{font-style:normal;color:var(--sub);font-weight:800}
 
+/* ---------- 칼로리 ---------- */
+.kcalcard{position:relative;overflow:hidden}
+.kcalcard::after{content:"";position:absolute;right:-40px;bottom:-60px;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,var(--accent-soft),rgba(0,0,0,0) 70%);pointer-events:none}
+.kcalgo{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:800;color:var(--accent-ink);background:var(--accent-soft);border-radius:10px;padding:6px 10px;white-space:nowrap;flex:none}
+.kcalgo:active{transform:scale(.97)}
+.kcalmain{position:relative;z-index:1}
+.kbig{display:flex;align-items:baseline;gap:5px;line-height:1;margin:0}
+.kbig b{font-size:33px;font-weight:800;letter-spacing:-1.4px;font-variant-numeric:tabular-nums}
+.kbig span{font-size:12px;font-weight:800;color:var(--muted)}
+.kbig.dim b{font-size:26px;letter-spacing:-.6px;color:var(--muted)}
+.kcmp{font-size:11.5px;font-weight:700;color:var(--sub);margin-top:7px}
+.kcmp b{font-weight:800}
+.kcmp .under{color:var(--accent-ink);font-weight:800}
+.kcmp .over{color:var(--warm);font-weight:800}
+.kbar{height:7px;border-radius:999px;background:var(--soft);border:1px solid var(--line);margin-top:9px;overflow:hidden}
+.kbar i{display:block;height:100%;border-radius:999px;background:var(--accent);transition:width .25s}
+.kbar.over i{background:var(--warm)}
+.kparts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:11px;position:relative;z-index:1}
+.kp{background:var(--soft);border:1px solid var(--line);border-radius:11px;padding:7px 4px;text-align:center;min-width:0}
+.kp span{display:block;font-size:9.5px;font-weight:800;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kp b{display:block;font-size:12.5px;font-weight:800;margin-top:2px;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kp.on{background:var(--card);border-color:var(--accent)}
+.kp.on b{color:var(--accent-ink)}
+.knote{font-size:10.5px;font-weight:600;color:var(--muted);margin-top:9px;line-height:1.45;position:relative;z-index:1}
+.kcalbox{min-width:0}
+.kcl{display:flex;align-items:center;gap:7px;min-width:0}
+.kcl .inwrap{flex:1;min-width:0}
+.kauto{flex:none;font-size:10px;font-weight:800;color:var(--muted);background:var(--soft);border:1px dashed var(--line);border-radius:8px;padding:4px 7px;white-space:nowrap}
+.kauto.on{color:var(--accent-ink);background:var(--accent-soft);border:1px solid transparent}
+.kauto.warn{color:var(--warm);background:var(--warm-soft);border-color:var(--warm-line)}
+.kcalwhy{font-size:10.5px;font-weight:600;color:var(--muted);line-height:1.45;margin:0}
+.kcalwhy.warn{color:var(--warm)}
+
 /* ---------- quick checkin ---------- */
 .qlist{display:flex;flex-direction:column;gap:7px}
 .qrow{
@@ -648,9 +681,10 @@ input[type=date]{min-height:40px}
   }
   .dash-grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:18px;align-items:start}
   .dash-grid .hero{grid-column:1/-1}
-  .dash-grid .symcard{grid-column:1;grid-row:2;align-self:start}
-  .dash-grid .chartcard{grid-column:2;grid-row:2 / span 2;align-self:start}
-  .dash-grid .dashcheck{grid-column:1;grid-row:3}
+  .dash-grid .kcalcard{grid-column:1/-1;grid-row:2}
+  .dash-grid .symcard{grid-column:1;grid-row:3;align-self:start}
+  .dash-grid .chartcard{grid-column:2;grid-row:3 / span 2;align-self:start}
+  .dash-grid .dashcheck{grid-column:1;grid-row:4}
   .hero{padding:20px 22px 18px}
   .hero-dose{font-size:38px}
   .hero-w{font-size:21px}
@@ -1190,12 +1224,674 @@ function renderHeader(){
   $('#hdday').textContent = (d.getMonth()+1)+'/'+d.getDate()+' '+DOW[d.getDay()];
 }
 
+/* 한국 음식·간식·편의점·도시락 칼로리 사전 (1인분/1개 기준 추정치)
+   [이름(|로 별칭), 기준 kcal, 기준 그램, 기준 단위, (묶음 kcal), (묶음 그램)] */
+var KCAL_DB = [
+  ['밥|공깃밥|흰밥', 310, 210, '공기'],
+  ['현미밥', 305, 210, '공기'],
+  ['잡곡밥', 310, 210, '공기'],
+  ['보리밥', 300, 210, '공기'],
+  ['김치밥', 330, 210, '공기'],
+  ['볶음밥', 520, 400, '인분'],
+  ['새우볶음밥', 540, 400, '인분'],
+  ['김치볶음밥', 500, 350, '인분'],
+  ['계란볶음밥', 560, 400, '인분'],
+  ['비빔밥', 560, 450, '인분'],
+  ['돌솥비빔밥', 620, 500, '인분'],
+  ['오므라이스', 640, 400, '인분'],
+  ['카레라이스|카레밥', 620, 450, '인분'],
+  ['짜장밥', 660, 450, '인분'],
+  ['짬뽕밥', 600, 500, '인분'],
+  ['리조또', 600, 400, '인분'],
+  ['김밥', 480, 250, '줄'],
+  ['참치김밥', 540, 270, '줄'],
+  ['삼각김밥', 200, 110, '개'],
+  ['주먹밥', 210, 110, '개'],
+  ['컵밥', 400, 300, '개'],
+  ['도시락|편의점 도시락', 650, 450, '개'],
+  ['흰죽', 200, 300, '그릇'],
+  ['햇반|즉석밥', 300, 210, '개'],
+  ['계란죽', 300, 300, '그릇'],
+  ['전복죽', 320, 300, '그릇'],
+  ['야채죽', 230, 300, '그릇'],
+  ['닭죽', 320, 350, '그릇'],
+  ['떡국', 480, 600, '그릇'],
+  ['만둣국', 500, 700, '그릇'],
+  ['라면', 500, 120, '봉지', 500, 120],
+  ['참치라면', 530, 150, '봉지', 530, 150],
+  ['짬뽕라면', 560, 140, '봉지', 560, 140],
+  ['치즈라면', 560, 130, '봉지', 560, 130],
+  ['컵라면', 480, 110, '개'],
+  ['짜파게티', 610, 140, '봉지', 610, 140],
+  ['비빔면', 530, 130, '봉지', 530, 130],
+  ['라볶이', 600, 400, '인분'],
+  ['칼국수', 500, 600, '그릇'],
+  ['육개장 칼국수|육개장칼국수', 620, 700, '그릇'],
+  ['잔치국수', 400, 500, '그릇'],
+  ['비빔국수', 450, 500, '그릇'],
+  ['콩국수', 480, 600, '그릇'],
+  ['국수', 400, 500, '그릇'],
+  ['소바|메밀국수', 400, 450, '그릇'],
+  ['우동', 480, 700, '그릇'],
+  ['냉면', 480, 550, '그릇'],
+  ['비빔냉면', 560, 550, '그릇'],
+  ['쫄면', 520, 500, '그릇'],
+  ['막국수', 480, 500, '그릇'],
+  ['쌀국수', 430, 600, '그릇'],
+  ['파스타|스파게티', 590, 350, '인분'],
+  ['크림파스타', 700, 350, '인분'],
+  ['토마토파스타', 520, 350, '인분'],
+  ['짜장면', 700, 650, '그릇'],
+  ['짬뽕', 700, 700, '그릇'],
+  ['탕수육', 600, 250, '인분'],
+  ['감자탕', 600, 600, '인분'],
+  ['뼈해장국|해장국', 600, 700, '인분'],
+  ['순대국밥', 700, 800, '인분'],
+  ['순대국', 600, 700, '인분'],
+  ['돼지국밥|국밥', 650, 750, '인분'],
+  ['설렁탕', 500, 700, '인분'],
+  ['곰탕', 450, 700, '인분'],
+  ['갈비탕', 600, 700, '인분'],
+  ['삼계탕', 800, 900, '인분'],
+  ['육개장', 400, 500, '그릇'],
+  ['김치찌개', 300, 400, '그릇'],
+  ['된장찌개', 200, 400, '그릇'],
+  ['순두부찌개|순두부', 300, 450, '그릇'],
+  ['부대찌개', 550, 600, '그릇'],
+  ['청국장', 250, 400, '그릇'],
+  ['알탕', 350, 500, '그릇'],
+  ['추어탕', 400, 600, '그릇'],
+  ['미역국', 130, 400, '그릇'],
+  ['콩나물국', 60, 400, '그릇'],
+  ['북엇국', 150, 400, '그릇'],
+  ['계란국', 100, 400, '그릇'],
+  ['어묵탕', 150, 300, '인분'],
+  ['삼겹살', 400, 200, '인분'],
+  ['목살', 380, 200, '인분'],
+  ['소고기', 500, 200, '인분'],
+  ['불고기', 400, 200, '인분'],
+  ['제육볶음', 450, 250, '인분'],
+  ['닭갈비', 500, 300, '인분'],
+  ['찜닭', 550, 400, '인분'],
+  ['닭볶음탕', 500, 300, '인분'],
+  ['갈비', 600, 250, '인분'],
+  ['LA갈비', 650, 250, '인분'],
+  ['스테이크', 550, 200, '인분'],
+  ['수육', 450, 200, '인분'],
+  ['훈제오리', 330, 100, '인분'],
+  ['치킨|후라이드', 240, 100, '조각'],
+  ['양념치킨', 290, 100, '조각'],
+  ['닭가슴살', 110, 100, '개'],
+  ['닭다리', 180, 100, '개'],
+  ['돈까스', 700, 300, '인분'],
+  ['족발', 500, 200, '인분'],
+  ['보쌈', 480, 200, '인분'],
+  ['곱창', 500, 200, '인분'],
+  ['닭발', 400, 200, '인분'],
+  ['연어', 200, 100, '토막'],
+  ['고등어', 230, 100, '토막'],
+  ['삼치', 200, 100, '토막'],
+  ['조기', 200, 100, '마리'],
+  ['참치', 130, 100, '개'],
+  ['멸치볶음', 150, 30, '인분'],
+  ['계란|달걀', 75, 50, '개'],
+  ['반숙란', 75, 50, '개'],
+  ['삶은계란', 75, 50, '개'],
+  ['계란말이', 220, 150, '인분'],
+  ['계란찜', 150, 150, '인분'],
+  ['계란후라이|프라이', 100, 50, '개'],
+  ['두부', 80, 100, '인분'],
+  ['두부부침', 200, 100, '인분'],
+  ['김치', 15, 50, '인분'],
+  ['깍두기', 10, 50, '인분'],
+  ['단무지', 10, 30, '인분'],
+  ['나물', 50, 50, '인분'],
+  ['콩나물무침', 30, 50, '인분'],
+  ['시금치나물', 40, 50, '인분'],
+  ['잡채', 200, 150, '인분'],
+  ['김', 15, 5, '장'],
+  ['샐러드', 150, 200, '인분'],
+  ['닭가슴살샐러드', 250, 250, '인분'],
+  ['콘샐러드', 200, 100, '인분'],
+  ['감자샐러드', 250, 120, '인분'],
+  ['마카로니샐러드', 230, 120, '인분'],
+  ['단호박샐러드', 150, 120, '인분'],
+  ['감자', 90, 150, '개'],
+  ['고구마', 130, 130, '개'],
+  ['군고구마', 160, 130, '개'],
+  ['옥수수', 100, 150, '개'],
+  ['단호박', 60, 150, '인분'],
+  ['오이', 10, 100, '개'],
+  ['당근', 30, 100, '개'],
+  ['파프리카', 30, 100, '개'],
+  ['브로콜리', 30, 100, '인분'],
+  ['양배추', 20, 100, '인분'],
+  ['상추', 10, 50, '인분'],
+  ['깻잎', 10, 20, '장'],
+  ['버섯', 30, 100, '인분'],
+  ['곤약', 10, 200, '인분'],
+  ['곤약젤리', 10, 150, '개'],
+  ['감자전', 250, 150, '인분'],
+  ['김치전', 280, 150, '인분'],
+  ['해물파전', 300, 150, '인분'],
+  ['빈대떡', 250, 100, '개'],
+  ['떡', 130, 50, '개'],
+  ['찹쌀떡', 150, 50, '개'],
+  ['인절미', 100, 40, '개'],
+  ['송편', 60, 30, '개'],
+  ['약과', 120, 30, '개'],
+  ['약밥', 200, 100, '개'],
+  ['떡볶이', 400, 300, '인분'],
+  ['떡꼬치', 200, 100, '개'],
+  ['식빵', 90, 30, '장'],
+  ['통밀식빵', 80, 30, '장'],
+  ['크루아상', 230, 60, '개'],
+  ['베이글', 280, 100, '개'],
+  ['소금빵', 230, 70, '개'],
+  ['치아바타', 180, 80, '개'],
+  ['크로플', 300, 100, '개'],
+  ['도넛', 250, 60, '개'],
+  ['찹쌀도넛', 200, 50, '개'],
+  ['몽쉘', 170, 35, '개'],
+  ['크림치즈 몽쉘|크림치즈몽쉘', 175, 35, '개', 350, 70],
+  ['오예스', 165, 37, '개', 330, 74],
+  ['휘낭시에', 180, 40, '개'],
+  ['마들렌', 170, 40, '개'],
+  ['카스텔라', 170, 45, '개'],
+  ['키캣|킷캣', 90, 17.7, '개'],
+  ['초코바', 250, 50, '개'],
+  ['초콜릿', 150, 30, '개'],
+  ['쿠키', 120, 30, '개'],
+  ['크래커', 45, 8, '개', 130, 24],
+  ['곡물 비스킷|곡물비스킷|곡물 비스켓|크리스피 브레드', 40, 8, '장'],
+  ['크림치즈 비스킷|크림치즈비스킷', 95, 20, '개'],
+  ['비스킷|비스켓', 60, 12, '개'],
+  ['와플', 250, 80, '개'],
+  ['팬케이크', 250, 100, '장'],
+  ['핫도그', 300, 120, '개'],
+  ['찹쌀핫도그', 280, 110, '개'],
+  ['고로케', 170, 80, '개'],
+  ['찹쌀고로케', 180, 80, '개'],
+  ['야채고로케', 150, 80, '개'],
+  ['감자고로케', 200, 80, '개'],
+  ['호두과자', 40, 20, '개'],
+  ['계란빵', 200, 80, '개'],
+  ['과자', 120, 30, '개'],
+  ['포테이토칩|포카칩', 340, 66, '봉지', 340, 66],
+  ['새우깡', 385, 84, '봉지', 385, 84],
+  ['도리토스', 340, 70, '봉지', 340, 70],
+  ['프레첼', 200, 60, '개'],
+  ['초코파이', 170, 38, '개'],
+  ['빼빼로', 100, 21, '개'],
+  ['오레오', 60, 12, '개'],
+  ['카스타드', 190, 50, '개'],
+  ['크림빵', 220, 70, '개'],
+  ['단팥빵', 280, 80, '개'],
+  ['소보로빵', 300, 80, '개'],
+  ['멜론빵', 280, 80, '개'],
+  ['피자빵', 300, 90, '개'],
+  ['호떡', 250, 80, '개'],
+  ['붕어빵', 120, 60, '개'],
+  ['탕후루', 150, 80, '개'],
+  ['아이스크림', 200, 100, '개'],
+  ['초코아이스크림', 250, 100, '개'],
+  ['빙수', 400, 400, '인분'],
+  ['케이크', 350, 100, '조각'],
+  ['마카롱', 100, 20, '개'],
+  ['그래놀라', 200, 50, '인분'],
+  ['그래놀라바', 150, 40, '개'],
+  ['시리얼', 150, 40, '인분'],
+  ['프로틴바', 180, 50, '개'],
+  ['에너지바', 200, 50, '개'],
+  ['아몬드', 170, 30, '인분'],
+  ['견과류', 180, 30, '인분'],
+  ['캐슈넛', 160, 30, '인분'],
+  ['피스타치오', 120, 30, '인분'],
+  ['호두', 100, 15, '개'],
+  ['땅콩', 90, 15, '인분'],
+  ['건포도', 90, 30, '인분'],
+  ['곶감', 70, 30, '개'],
+  ['미니 트릭스|트릭스|트윅스|twix', 50, 20, '개'],
+  ['바나나', 90, 100, '개'],
+  ['사과', 90, 200, '개'],
+  ['귤', 40, 80, '개'],
+  ['오렌지', 60, 150, '개'],
+  ['딸기', 50, 150, '인분'],
+  ['포도', 100, 150, '인분'],
+  ['수박', 60, 200, '인분'],
+  ['참외', 60, 200, '개'],
+  ['토마토', 25, 150, '개'],
+  ['방울토마토', 20, 100, '인분'],
+  ['블루베리', 60, 100, '인분'],
+  ['키위', 60, 100, '개'],
+  ['복숭아', 80, 200, '개'],
+  ['자두', 40, 60, '개'],
+  ['망고', 100, 150, '개'],
+  ['파인애플', 80, 150, '인분'],
+  ['아보카도', 160, 100, '개'],
+  ['단감', 90, 200, '개'],
+  ['아이스아메리카노', 10, 355, '컵'],
+  ['아메리카노', 10, 355, '컵'],
+  ['카페라떼|라떼', 180, 355, '컵'],
+  ['카푸치노', 120, 250, '컵'],
+  ['믹스커피', 60, 100, '컵'],
+  ['매머드커피', 15, 500, '컵'],
+  ['커피', 10, 200, '컵'],
+  ['두유', 120, 190, '개'],
+  ['우유', 130, 200, '컵'],
+  ['저지방우유', 90, 200, '컵'],
+  ['그릭요거트', 120, 100, '개'],
+  ['요거트|요구르트', 100, 100, '개'],
+  ['치즈', 80, 20, '장'],
+  ['슬라이스치즈', 70, 18, '장'],
+  ['콜라', 150, 355, '캔'],
+  ['사이다', 160, 355, '캔'],
+  ['제로콜라', 0, 355, '캔'],
+  ['탄산수', 0, 355, '캔'],
+  ['오렌지주스', 130, 200, '컵'],
+  ['주스', 130, 200, '컵'],
+  ['이온음료|스포츠음료', 130, 500, '병'],
+  ['맥주', 150, 355, '캔'],
+  ['소주', 100, 70, '잔'],
+  ['와인', 120, 150, '잔'],
+  ['막걸리', 130, 200, '잔'],
+  ['물|생수', 0, 500, '컵'],
+  ['녹차', 0, 500, '컵'],
+  ['단백질쉐이크|프로틴', 200, 300, '컵'],
+  ['식혜', 150, 250, '컵'],
+  ['아이스티', 110, 355, '컵'],
+  ['레몬에이드', 150, 355, '컵'],
+  ['햄버거', 500, 220, '개'],
+  ['불고기버거', 450, 200, '개'],
+  ['치즈버거', 550, 230, '개'],
+  ['감자튀김|프렌치프라이', 400, 120, '인분'],
+  ['피자', 280, 100, '조각'],
+  ['치킨너겟', 200, 100, '개'],
+  ['순대', 35, 20, '알'],
+  ['찹쌀순대', 35, 20, '알'],
+  ['튀김', 100, 40, '개'],
+  ['김말이', 120, 50, '개'],
+  ['어묵|오뎅', 60, 50, '개'],
+  ['만두', 50, 25, '개'],
+  ['찐만두', 45, 25, '개'],
+  ['군만두', 70, 30, '개'],
+  ['왕만두', 120, 60, '개'],
+  ['토스트', 350, 180, '개'],
+  ['샌드위치', 300, 180, '개'],
+  ['에그샌드위치', 320, 180, '개'],
+  ['닭꼬치', 130, 80, '개'],
+  ['핫바', 200, 100, '개'],
+  ['치즈 맥스봉|치즈 맥스복|맥스봉|맥스복', 180, 40, '개'],
+  ['랩노쉬 쿠키앤크림 프로틴|랩노쉬 쿠키앤크림|쿠키앤크림 프로틴|랩노쉬 프로틴|랩노쉬', 140, 330, '병'],
+  ['메밀전병', 300, 150, '개'],
+];
+
+/* ---------- 음식명·수량 읽기 ---------- */
+var KCAL_UNIT_RE = '(티스푼|숟가락|스푼|그램|그릇|공기|봉지|인분|조각|마리|모둠|접시|줄기|포기|미리|알|장|입|쪽|줄|봉|팩|컵|병|캔|판|잔|줌|개|정|g|ml)';
+var KCAL_NUM_RE = '(\\d+⁄\\d+|\\d+(?:\\.\\d+)?|반|한|하나|두|둘|세|셋|네|넷|다섯|여섯|일곱|여덟|아홉|열)';
+var KCAL_UNIT_NORM = {
+  'g':'g','그램':'g','ml':'ml','미리':'ml',
+  '개':'개','알':'알','조각':'조각','장':'장','입':'입','쪽':'쪽','줄':'줄',
+  '봉지':'봉지','봉':'봉지','팩':'팩','병':'병','캔':'캔',
+  '그릇':'그릇','공기':'공기','컵':'컵','인분':'인분','마리':'마리','정':'정',
+  '스푼':'스푼','숟가락':'스푼','티스푼':'티스푼','줌':'줌','줄기':'줄기','포기':'포기','판':'판','잔':'잔','모둠':'모둠','접시':'접시'
+};
+var KCAL_QTY_WORDS = { '반':0.5, '한':1, '하나':1, '두':2, '둘':2, '세':3, '셋':3, '네':4, '넷':4, '다섯':5, '여섯':6, '일곱':7, '여덟':8, '아홉':9, '열':10 };
+var KCAL_NOISE_RE = /(먹음|먹었|먹고|먹는|먹기|마심|마시|약간|조금|정도|남은|남아|새로|그냥|대충|하나|한|두|세|네|반|개|알|그릇|공기|컵|조각|봉지|팩|병|캔|인분|마리|접시|모둠|쪽|장|입|줄|줌|스푼|숟가락|티스푼|그리고|및|속|쓰려서|에|와|과|랑|이랑|은|는|이|가|을|를|도|만|좀|더|덜|g|ml|\d|\.|~|⁄|\s)/g;
+
+function kcalQtyNum(w){
+  w = String(w == null ? '' : w).replace(/\s/g, '');
+  if(!w) return null;
+  if(w.indexOf('⁄') > 0){
+    var p = w.split('⁄'), a = Number(p[0]), b = Number(p[1]);
+    if(a > 0 && b > 0) return a / b;
+    return null;
+  }
+  if(/^\d+(\.\d+)?$/.test(w)) return Number(w);
+  return (KCAL_QTY_WORDS[w] != null) ? KCAL_QTY_WORDS[w] : null;
+}
+function kcalUnitGroup(u){
+  if(!u) return 'count';
+  if(u === 'g' || u === 'ml') return 'weight';
+  if(u === '봉지' || u === '팩' || u === '병' || u === '캔') return 'pack';
+  return 'count';
+}
+/* e = [이름, 기준 kcal, 기준 그램, 기준 단위, (묶음 kcal), (묶음 그램)] */
+function kcalOfEntry(e, qty, unit){
+  var k = Number(e[1]) || 0;
+  var g = Number(e[2]) || 0;
+  var pk = (e[4] == null) ? null : Number(e[4]);
+  var pg = (e[5] == null) ? null : Number(e[5]);
+  var q = (qty == null || !isFinite(Number(qty)) || Number(qty) <= 0) ? 1 : Number(qty);
+  var grp = kcalUnitGroup(unit);
+  if(grp === 'weight'){
+    var base = g;
+    if(unit === 'ml' && pg) base = pg;
+    if(base > 0) return k * q / base;
+    return k * q;
+  }
+  if(grp === 'pack'){
+    if(pk != null) return pk * q;
+    return k * q;
+  }
+  return k * q;
+}
+function kcalQtyAt(s, from, to){
+  var tail = s.slice(from, to);
+  var re = new RegExp('^\\s*\\(?\\s*' + KCAL_NUM_RE + '\\s*(' + KCAL_UNIT_RE + ')?');
+  var m = tail.match(re);
+  if(!m) return null;
+  var q = kcalQtyNum(m[1]);
+  if(q == null) return null;
+  return { qty:q, unit:(m[2] ? (KCAL_UNIT_NORM[m[2]] || m[2]) : ''), a:from, b:from + m[0].length };
+}
+function kcalQtyBefore(s, i){
+  var from = Math.max(0, i - 16);
+  var head = s.slice(from, i);
+  var re = new RegExp('(?:^|[\\s(])' + KCAL_NUM_RE + '\\s*(' + KCAL_UNIT_RE + ')?\\s*$');
+  var m = head.match(re);
+  if(!m) return null;
+  var q = kcalQtyNum(m[1]);
+  if(q == null) return null;
+  return { qty:q, unit:(m[2] ? (KCAL_UNIT_NORM[m[2]] || m[2]) : ''), a:from + m.index, b:i };
+}
+/* 이름에서 떨어진 무게 표기 — "280ml 죽통에 담은 감자탕" 처럼 그릇이 붙어 있을 때 */
+function kcalQtyWeightBefore(s, i, from){
+  var head = s.slice(from || 0, i);
+  var re = /(\d+(?:\.\d+)?)\s*(g|ml|그램|미리)/g, m, last = null;
+  while((m = re.exec(head))){
+    last = { qty:Number(m[1]), unit:(KCAL_UNIT_NORM[m[2]] || 'g'), a:(from || 0) + m.index, b:(from || 0) + m.index + m[0].length };
+    if(m.index === re.lastIndex) re.lastIndex++;
+  }
+  return last;
+}
+function kcalUsedAny(used, a, len){
+  for(var i=a; i<a+len; i++){ if(used[i]) return true; }
+  return false;
+}
+/* 먹은 것을 적은 글 → { total, items, unknown } — 모르는 메뉴는 unknown 에 담아요 */
+function estimateKcal(text){
+  var raw = String(text == null ? '' : text);
+  var s = raw.replace(/\([^)]*\)/g, ' ');            /* 괄호 안 브랜드·설명은 이름 찾기에서 빼요 */
+  s = s.replace(/(\d)\s*\/\s*(\d)/g, '$1⁄$2');        /* 1/2 → 1⁄2 (분수는 쪼개지 않게) */
+  s = s.replace(/\s+/g, ' ').trim();
+  var out = { total:null, items:[], unknown:[], cleaned:s };
+  if(!s) return out;
+  if(/^(안\s*먹|안먹|굶|패스|없음|skip)/i.test(s)){ out.total = 0; out.empty = true; return out; }
+  var km = s.match(/(\d+(?:\.\d+)?)\s*(kcal|칼로리|㎉)/i);
+  if(km){
+    var kc = Math.round(Number(km[1]));
+    if(isFinite(kc) && kc > 0){
+      out.total = kc;
+      out.items.push({ n:(s.replace(km[0], '').replace(/[,·+]/g, ' ').trim() || '직접 입력'), q:1, u:'', k:kc });
+      return out;
+    }
+  }
+  var low = s.toLowerCase();
+  var used = [], i;
+  for(i=0; i<s.length; i++) used.push(false);
+
+  var segs = [], sm, sre = /[^,、;+\n·•]+/g;
+  while((sm = sre.exec(s))) segs.push({ a:sm.index, b:sm.index + sm[0].length, t:sm[0] });
+
+  for(var si=0; si<segs.length; si++){
+    var seg = segs[si], found = 0, guard = 0;
+    if(/^(안\s*먹|안먹|굶|패스|없음|skip)/i.test(String(seg.t).trim())) continue;
+    while(guard++ < 14){
+      var best = null;
+      for(var di=0; di<KCAL_DB.length; di++){
+        var e = KCAL_DB[di], names = e[0].split('|');
+        for(var ni=0; ni<names.length; ni++){
+          var nm = names[ni].toLowerCase();
+          if(!nm) continue;
+          var idx = low.indexOf(nm, seg.a);
+          while(idx >= 0 && (idx + nm.length) <= seg.b){
+            if(!kcalUsedAny(used, idx, nm.length)){
+              if(!best || nm.length > best.len) best = { e:e, idx:idx, len:nm.length, nm:names[ni] };
+              break;
+            }
+            idx = low.indexOf(nm, idx + 1);
+          }
+        }
+      }
+      if(!best) break;
+      var q = kcalQtyAt(s, best.idx + best.len, Math.min(s.length, best.idx + best.len + 18))
+           || kcalQtyBefore(s, best.idx)
+           || kcalQtyWeightBefore(s, best.idx, seg.a)
+           || { qty:1, unit:'', a:best.idx, b:best.idx };
+      var kk = Math.round(kcalOfEntry(best.e, q.qty, q.unit));
+      out.items.push({ n:String(best.nm), q:q.qty, u:q.unit, k:kk });
+      for(i=best.idx; i<best.idx + best.len; i++) used[i] = true;
+      for(i=q.a; i<q.b; i++) used[i] = true;
+      found++;
+    }
+    if(!found){
+      var t = String(seg.t).replace(/\s+/g, ' ').trim();
+      if(t.replace(KCAL_NOISE_RE, '').length >= 1){
+        out.unknown.push(t.length > 16 ? t.slice(0, 16) + '…' : t);
+      }
+    }
+  }
+  if(!out.items.length && /(안\s*먹|안먹|굶|패스|skip|없음)/i.test(s)){ out.total = 0; out.unknown = []; return out; }
+  var tot = 0;
+  for(i=0; i<out.items.length; i++) tot += out.items[i].k;
+  out.total = out.items.length ? Math.round(tot) : null;
+  return out;
+}
+function kcalQtyLabel(q){
+  var map = { '0.5':'1/2', '0.33':'1/3', '0.67':'2/3', '0.25':'1/4', '0.75':'3/4', '0.2':'1/5', '0.4':'2/5', '0.6':'3/5', '0.8':'4/5', '1.5':'1.5' };
+  var n = Math.round(Number(q) * 100) / 100;
+  if(map[String(n)]) return map[String(n)];
+  return String(n);
+}
+function kcalWhyText(est){
+  if(!est || est.total == null || !est.items.length) return '';
+  var parts = [];
+  for(var i=0; i<est.items.length; i++){
+    var x = est.items[i];
+    var q = (x.q && Math.round(x.q * 100) / 100 !== 1) ? kcalQtyLabel(x.q) : null;
+    parts.push(x.n + (q ? ' ' + q + (x.u || '') : '') + ' ' + fmtKcal(x.k));
+  }
+  return parts.join(' + ') + ' = ' + fmtKcal(est.total) + ' kcal';
+}
+
+/* ---------- 하루 총 섭취 ---------- */
+function fmtKcal(n){
+  var v = Math.round(Number(n) || 0);
+  return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+function parseKcalVal(v){
+  if(v == null) return null;
+  var s = String(v).replace(/,/g, '').trim();
+  if(!s) return null;
+  var m = s.match(/(\d+(?:\.\d+)?)\s*(?:[~∼\-–]\s*(\d+(?:\.\d+)?))?/);
+  if(!m) return null;
+  var a = Number(m[1]);
+  if(!isFinite(a)) return null;
+  var b = (m[2] == null) ? null : Number(m[2]);
+  if(b != null && isFinite(b) && b > a) return Math.round((a + b) / 2);
+  return Math.round(a);
+}
+/* 그날까지의 가장 최근 기초대사량 (없으면 가장 최근 것) */
+function latestBmr(date){
+  var recs = allInbody(), pick = null, any = null;
+  for(var i=0; i<recs.length; i++){
+    var r = recs[i], v = Number(r && r.bmr);
+    if(!isFinite(v) || v <= 0) continue;
+    any = { bmr:v, date:r.date };
+    if(!pick && (!date || String(r.date) <= String(date))) pick = { bmr:v, date:r.date };
+  }
+  return pick || any;
+}
+function kcalTotals(date){
+  var o = getLog(date) || {};
+  var parts = { m:null, l:null, e:null, s:null };
+  var total = 0, any = false, missing = 0;
+  ['m','l','e'].forEach(function(slot){
+    var s = (o[slot] && typeof o[slot] === 'object') ? o[slot] : {};
+    var v = parseKcalVal(s.kcal);
+    if(v == null && String(s.meal || '').trim()){
+      var est = estimateKcal(s.meal);
+      if(est.total != null) v = est.total;
+    }
+    if(v != null){ parts[slot] = v; total += v; any = true; }
+    else if(String(s.meal || '').trim()) missing++;
+  });
+  var sn = 0, snAny = false;
+  snackList(o).filter(snackFilled).forEach(function(x){
+    var v = parseKcalVal(x.kcal);
+    if(v == null && String(x.item || '').trim()){
+      var est = estimateKcal(x.item);
+      if(est.total != null) v = est.total;
+    }
+    if(v != null){ sn += v; snAny = true; }
+    else if(String(x.item || '').trim()) missing++;
+  });
+  if(snAny){ parts.s = sn; total += sn; any = true; }
+  return { parts:parts, total:(any ? Math.round(total) : null), missing:missing, bmr:latestBmr(date) };
+}
+function kcalPartHTML(label, v){
+  return '<div class="kp' + (v == null ? '' : ' on') + '"><span>' + esc(label) + '</span><b>' + (v == null ? '—' : fmtKcal(v)) + '</b></div>';
+}
+function kcalCardHTML(date, mode){
+  var t = kcalTotals(date);
+  var isLog = (mode === 'log');
+  var bmr = t.bmr, total = t.total;
+  var h = '<div class="card kcalcard" id="' + (isLog ? 'kcalLog' : 'kcalDash') + '" data-date="' + date + '">';
+  h += '<div class="card-h"><div><p class="card-t">🍽 하루 섭취 칼로리</p><p class="card-sub">' + (isLog ? fmtKo(date) : '오늘 ' + fmtMd(date)) + ' · 추정치</p></div>';
+  h += '<a class="kcalgo" href="prompt:컨디션 케어 앱에 적은 식단 칼로리 정밀하게 계산해서 채워 줘">🤖 정밀 계산</a></div>';
+  if(total == null){
+    h += '<p class="kbig dim"><b>—</b><span>kcal</span></p>';
+    h += '<p class="knote">아침·점심·저녁·간식에 먹은 것을 적으면 하루 총합이 여기에 바로 나와요.</p>';
+  } else {
+    var over = !!(bmr && total > bmr.bmr);
+    h += '<div class="kcalmain"><p class="kbig"><b>' + fmtKcal(total) + '</b><span>kcal</span></p>';
+    if(bmr){
+      var d = total - bmr.bmr;
+      var pct = Math.min(100, Math.round(total / bmr.bmr * 100));
+      h += '<p class="kcmp">기초대사량 ' + fmtKcal(bmr.bmr) + ' kcal 대비 <span class="' + (d <= 0 ? 'under' : 'over') + '">' + (d <= 0 ? '-' : '+') + fmtKcal(Math.abs(d)) + ' kcal</span></p>';
+      h += '<div class="kbar' + (over ? ' over' : '') + '"><i style="width:' + Math.max(2, pct) + '%"></i></div>';
+    } else {
+      h += '<p class="kcmp">기초대사량 기록이 있으면 그 대비도 같이 보여 드려요</p>';
+    }
+    h += '</div><div class="kparts">';
+    h += kcalPartHTML('🌅 아침', t.parts.m);
+    h += kcalPartHTML('☀️ 점심', t.parts.l);
+    h += kcalPartHTML('🌙 저녁', t.parts.e);
+    h += kcalPartHTML('🍪 간식', t.parts.s);
+    h += '</div>';
+    if(t.missing) h += '<p class="knote">칼로리가 비어 있는 기록이 ' + t.missing + '개 있어요 · 음식명을 고치면 자동으로 다시 채워져요</p>';
+  }
+  h += '</div>';
+  return h;
+}
+function paintKcalCard(date){
+  var a = document.getElementById('kcalLog');
+  if(a && a.getAttribute('data-date') === date) a.outerHTML = kcalCardHTML(date, 'log');
+  var b = document.getElementById('kcalDash');
+  if(b && b.getAttribute('data-date') === date) b.outerHTML = kcalCardHTML(date, 'dash');
+}
+
+/* ---------- 끼니 칼로리 입력 칸 + 자동 채우기 ---------- */
+function kcalTargetOf(path){
+  var seg = String(path || '').split('.');
+  if(seg.length === 2 && /^[mle]$/.test(seg[0]) && seg[1] === 'meal') return { src:path, kcal:seg[0] + '.kcal', flag:seg[0] + '.kcalAuto', key:seg[0] };
+  if(seg.length === 3 && seg[0] === 'snacks' && seg[2] === 'item') return { src:path, kcal:'snacks.' + seg[1] + '.kcal', flag:'snacks.' + seg[1] + '.kcalAuto', key:'snacks.' + seg[1] };
+  return null;
+}
+function kcalFlagOf(path){
+  var seg = String(path || '').split('.');
+  if(seg.length === 2 && /^[mle]$/.test(seg[0]) && seg[1] === 'kcal') return seg[0] + '.kcalAuto';
+  if(seg.length === 3 && seg[0] === 'snacks' && seg[2] === 'kcal') return 'snacks.' + seg[1] + '.kcalAuto';
+  return null;
+}
+function autoKcalFor(date, path){
+  var t = kcalTargetOf(path);
+  if(!t) return false;
+  var o = getLog(date, true) || {};
+  if(readPath(o, t.flag) === false) return false;       /* 직접 고친 칸은 덮어쓰지 않아요 */
+  var text = readPath(o, t.src) || '';
+  var cur = readPath(o, t.kcal);
+  if(!String(text).trim()){
+    if(String(cur == null ? '' : cur).trim()) setLogField(date, t.kcal, '');
+    return true;
+  }
+  var est = estimateKcal(text);
+  if(est.total == null) return false;
+  if(String(cur == null ? '' : cur) !== String(est.total)) setLogField(date, t.kcal, String(est.total));
+  if(readPath(o, t.flag) !== true) setLogField(date, t.flag, true);
+  return true;
+}
+function kcalBoxHTML(date, key){
+  var o = getLog(date) || {};
+  var srcPath = (key.indexOf('snacks.') === 0) ? key + '.item' : key + '.meal';
+  var text = String(readPath(o, srcPath) || '');
+  var val = readPath(o, key + '.kcal');
+  var auto = readPath(o, key + '.kcalAuto') !== false;
+  var est = estimateKcal(text);
+  var has = !!text.trim();
+  var badge = '자동', bcls = 'kauto';
+  if(has && est.total == null){ badge = '직접 입력'; bcls += ' warn'; }
+  else if(has && auto){ badge = '자동'; bcls += ' on'; }
+  else if(has){ badge = '직접 입력'; }
+  var why = '';
+  if(has && auto && est.total != null) why = kcalWhyText(est);
+  var unk = (has && est.unknown.length) ? ('확인 필요: ' + est.unknown.join(', ')) : '';
+  var h = '<div class="kcalbox" data-kcalbox="' + esc(key) + '" data-date="' + esc(date) + '">';
+  h += '<div class="field"><span class="fl">칼로리 <i>음식명을 적으면 자동으로 채워요</i></span>';
+  h += '<div class="kcl"><span class="inwrap"><input class="input" type="text" inputmode="numeric" placeholder="예: 480" data-path="' + esc(key) + '.kcal" data-date="' + esc(date) + '" value="' + esc(val == null ? '' : val) + '"><span class="unit">kcal</span></span>';
+  h += '<span class="' + bcls + '">' + badge + '</span></div>';
+  h += '<p class="kcalwhy"' + (why ? '' : ' hidden') + '>' + esc(why) + '</p>';
+  h += '<p class="kcalwhy warn"' + (unk ? '' : ' hidden') + '>' + esc(unk) + '</p>';
+  h += '</div></div>';
+  return h;
+}
+/* 화면에 있는 칼로리 칸·배지·총합 카드를 지금 값으로 다시 칠해요 */
+function paintKcal(date){
+  var o = getLog(date) || {};
+  var boxes = document.querySelectorAll('.kcalbox');
+  for(var i=0; i<boxes.length; i++){
+    var box = boxes[i];
+    if(box.getAttribute('data-date') !== date) continue;
+    var key = box.getAttribute('data-kcalbox');
+    if(!key) continue;
+    var srcPath = (key.indexOf('snacks.') === 0) ? key + '.item' : key + '.meal';
+    var text = String(readPath(o, srcPath) || '');
+    var auto = readPath(o, key + '.kcalAuto') !== false;
+    var est = estimateKcal(text);
+    var has = !!text.trim();
+    var inp = box.querySelector('input[data-path]');
+    var v = readPath(o, key + '.kcal');
+    if(inp && document.activeElement !== inp) inp.value = (v == null ? '' : String(v));
+    var badge = box.querySelector('.kauto');
+    if(badge){
+      var txt = '자동', cls = 'kauto';
+      if(has && est.total == null){ txt = '직접 입력'; cls += ' warn'; }
+      else if(has && auto){ txt = '자동'; cls += ' on'; }
+      else if(has){ txt = '직접 입력'; }
+      badge.className = cls;
+      badge.textContent = txt;
+    }
+    var highs = box.querySelectorAll('.kcalwhy');
+    var why = (has && auto && est.total != null) ? kcalWhyText(est) : '';
+    var unk = (has && est.unknown.length) ? ('확인 필요: ' + est.unknown.join(', ')) : '';
+    if(highs.length){
+      if(why){ highs[0].textContent = why; highs[0].hidden = false; } else { highs[0].textContent = ''; highs[0].hidden = true; }
+      if(highs.length > 1){
+        if(unk){ highs[1].textContent = unk; highs[1].hidden = false; } else { highs[1].textContent = ''; highs[1].hidden = true; }
+      }
+    }
+  }
+  paintKcalCard(date);
+}
+
 /* ================= slot definitions ================= */
 var SLOTS = {
   m: { title:'아침', icon:'🌅', sub:'08:00 전후 · 공복 체중·위장', fields:[
     { k:'weight', label:'공복 체중', type:'num', unit:'kg', step:'0.1', ph:'예: 65.0' },
     { k:'weightNote', label:'체중 메모', type:'text', ph:'대변 후 공복 측정' },
     { k:'meal', label:'아침 식사', type:'area', ph:'예: 밥 반 공기 + 달걀', tags:['밥','국·찌개','달걀','반찬','우유','과일'] },
+    { k:'kcal', label:'칼로리', type:'kcal' },
     { k:'symptoms', label:'증상 강도', type:'syms' },
     { k:'stomachNote', label:'위장 메모', type:'text', ph:'속쓰림 없음, 가벼운 배고픔' },
     { k:'bowel', label:'배변', type:'seg', options:['없음','정상','무름','변비'], full:true },
@@ -1209,6 +1905,7 @@ var SLOTS = {
   l: { title:'점심', icon:'☀️', sub:'12:30 전후 · 식사·증상·영양제', fields:[
     { k:'time', label:'시간', type:'times', def:'11:30~12:00', full:true },
     { k:'meal', label:'점심 식사', type:'area', ph:'예: 도시락 밥 + 반찬', tags:['도시락','밥','국·찌개','반찬','샐러드','과일'] },
+    { k:'kcal', label:'칼로리', type:'kcal' },
     { k:'fullness', label:'포만감', type:'text', ph:'과하지 않고 배고프지 않은 정도' },
     { k:'symptoms', label:'증상 강도', type:'syms' },
     { k:'coffee', label:'커피·음료', type:'text', ph:'예: 아메리카노 한 잔, 14시 전까지' },
@@ -1217,6 +1914,7 @@ var SLOTS = {
   ]},
   e: { title:'저녁', icon:'🌙', sub:'19:00 전후 · 식사·역류·피로도', fields:[
     { k:'meal', label:'저녁 식사', type:'area', ph:'예: 가벼운 죽 + 달걀', tags:['밥','국·찌개','반찬','샐러드','과일','우유'] },
+    { k:'kcal', label:'칼로리', type:'kcal' },
     { k:'symptoms', label:'증상 강도', type:'syms' },
     { k:'fatigue', label:'하루 전체 피로도', type:'rate', max:5 },
     { k:'note', label:'메모 · 익일 준비', type:'area', ph:'도시락 준비, 투약 시간 확인' }
@@ -1365,6 +2063,9 @@ function fieldHTML(date, slot, f, data, compact){
       '<textarea class="area" rows="2" placeholder="'+esc(f.ph||'')+'" data-path="'+path+'" data-date="'+date+'">'+esc(v==null?'':v)+'</textarea>'+
       (f.tags?tagsHTML(date,slot,f.k,f.tags):'')+'</label>';
   }
+  if(f.type==='kcal'){
+    return kcalBoxHTML(date, slot);
+  }
   if(f.type==='seg'){
     return '<div class="field"><span class="fl">'+esc(f.label)+'</span>'+segHTML(date,slot,f.k,f.options,v)+'</div>';
   }
@@ -1414,6 +2115,13 @@ function slotSummaryLine(slot, date){
       var nm = String(list[0].item);
       txt += ' · '+(nm.length > 16 ? nm.slice(0,16)+'…' : nm);
     }
+    var sSn = 0, sSnAny = false;
+    list.forEach(function(x){
+      var v = parseKcalVal(x.kcal);
+      if(v == null && x.item){ var e = estimateKcal(x.item); v = e.total; }
+      if(v != null){ sSn += v; sSnAny = true; }
+    });
+    if(sSnAny) txt += ' · '+fmtKcal(sSn)+'kcal';
     return { text: txt, done: list.length>0, count: list.length };
   }
   if(slot==='med'){
@@ -1440,6 +2148,9 @@ function slotSummaryLine(slot, date){
   var vtxt = vitStatusText(slot, s, date);
   if(vtxt) bits.push(vtxt);
   if(!bits.length && s.meal) bits.push(String(s.meal).slice(0,16));
+  var kcalV = parseKcalVal(s.kcal);
+  if(kcalV == null && s.meal){ var kcalEst = estimateKcal(s.meal); if(kcalEst.total != null) kcalV = kcalEst.total; }
+  if(kcalV != null) bits.push(fmtKcal(kcalV)+'kcal');
   var takenAny = vitDueKeysFor(slot).some(function(k){ return vitTaken(date, slot, k); });
   return { text: bits.join(' · ') || '아직 기록 없음', done: slotFilled(s) || takenAny };
 }
@@ -1883,6 +2594,9 @@ function renderDash(){
   html += '<span class="htag">'+(last? (lastIsToday?'오늘 체중 기록됨':'최근 '+fmtMd(last.date)+' '+w0(last.w)+' kg') : '체중 기록 전')+'</span>';
   html += '</div>';
   html += '</div>';
+
+  /* 하루 섭취 칼로리 */
+  html += kcalCardHTML(today, 'dash');
 
   /* 증상 흐름 · 전날 대비 */
   html += symTrendCardHTML();
@@ -2887,6 +3601,8 @@ function renderLog(){
   html += '<button class="navbtn" data-action="day" data-dir="1" aria-label="다음 날"'+(isToday?' disabled':'')+'>▶</button>';
   html += '</div>';
 
+  html += kcalCardHTML(viewDate, 'log');
+
   html += '<div class="sumstrip">';
   var sleepSum = sleepSummary(viewDate);
   html += '<div class="sumi"><div class="k">체중</div><div class="v'+(sum.weight?'':' dim')+'">'+(sum.weight? n1(sum.weight)+'kg':'—')+'</div></div>';
@@ -3117,7 +3833,7 @@ function snackItemsHTML(date, list){
     h += tfBtnHTML({ path:'snacks.'+i+'.time', date:date, range:false, value:(x.time||''), def:'10:00', quick:'09:00,10:00,15:00,16:00', label:(i+1)+'번째 간식 시간' });
     h += '<button type="button" class="snackdel" data-action="snack-del" data-date="'+date+'" data-i="'+i+'" aria-label="'+(i+1)+'번째 간식 삭제">✕</button></div>';
     h += '<textarea class="area" rows="2" placeholder="먹은 것 (예: 미니 트릭스 2개)" data-path="snacks.'+i+'.item" data-date="'+date+'">'+esc(x.item||'')+'</textarea>';
-    h += '<input class="input" type="text" placeholder="칼로리 추정 (예: 100~110)" data-path="snacks.'+i+'.kcal" data-date="'+date+'" value="'+esc(x.kcal||'')+'">';
+    h += kcalBoxHTML(date, 'snacks.'+i);
     h += '</div>';
   });
   return h;
@@ -3138,6 +3854,7 @@ function renderSnackBox(date){
   var card = box.closest('.acc');
   var body = card ? $('.acc-b', card) : null;
   if(card && card.classList.contains('open') && body) body.style.maxHeight = 'none';
+  paintKcal(date);
 }
 
 /* ================= 상비약 여러 개 ================= */
@@ -4067,6 +4784,18 @@ document.addEventListener('input', function(e){
     if(el.type==='number'){ val = (el.value === '')? null : Number(el.value); }
     else { val = el.value; }
     setLogField(date, path, val);
+    var kcalFlag = kcalFlagOf(path);
+    if(kcalFlag){
+      setLogField(date, kcalFlag, String(el.value == null ? '' : el.value).trim() ? false : true);
+      paintKcal(date); refreshAccHeads();
+      if(path === 'note') scheduleDiaryRefresh();
+      return;
+    }
+    if(kcalTargetOf(path)){
+      autoKcalFor(date, path);
+      paintKcal(date); refreshAccHeads();
+      return;
+    }
     refreshAccHeads();
     if(path === 'note') scheduleDiaryRefresh();
     if(/^sleep\.\d+\.hours$/.test(path)){ clearSleepAuto(path); refreshSleepValues(date); }
