@@ -1712,14 +1712,14 @@ function parseKcalVal(v){
   if(b != null && isFinite(b) && b > a) return Math.round((a + b) / 2);
   return Math.round(a);
 }
-/* 그날까지의 가장 최근 기초대사량 (없으면 가장 최근 것) */
+/* 그날까지의 가장 최근 기초대사량 (그날 기록이 없으면 가장 최근 것) */
 function latestBmr(date){
   var recs = allInbody(), pick = null, any = null;
   for(var i=0; i<recs.length; i++){
     var r = recs[i], v = Number(r && r.bmr);
     if(!isFinite(v) || v <= 0) continue;
     any = { bmr:v, date:r.date };
-    if(!pick && (!date || String(r.date) <= String(date))) pick = { bmr:v, date:r.date };
+    if(!date || String(r.date) <= String(date)) pick = { bmr:v, date:r.date };
   }
   return pick || any;
 }
