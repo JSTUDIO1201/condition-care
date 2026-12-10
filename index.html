@@ -4787,13 +4787,19 @@ document.addEventListener('input', function(e){
     var kcalFlag = kcalFlagOf(path);
     if(kcalFlag){
       setLogField(date, kcalFlag, String(el.value == null ? '' : el.value).trim() ? false : true);
-      paintKcal(date); refreshAccHeads();
+      try { paintKcal(date); } catch(e) {}
+      refreshAccHeads();
       if(path === 'note') scheduleDiaryRefresh();
       return;
     }
-    if(kcalTargetOf(path)){
+    var kcalT = kcalTargetOf(path);
+    if(kcalT){
       autoKcalFor(date, path);
-      paintKcal(date); refreshAccHeads();
+      var kcalIn = document.querySelector('[data-path="'+kcalT.kcal+'"][data-date="'+date+'"]');
+      var kcalV = readPath(getLog(date) || {}, kcalT.kcal);
+      if(kcalIn && document.activeElement !== kcalIn) kcalIn.value = (kcalV == null ? '' : String(kcalV));
+      try { paintKcal(date); } catch(e) {}
+      refreshAccHeads();
       return;
     }
     refreshAccHeads();
