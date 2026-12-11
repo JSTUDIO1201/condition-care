@@ -271,6 +271,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .cta-l{flex:1;min-width:0}
 .cta-l b{display:block;font-size:14.5px;font-weight:800;letter-spacing:-.3px}
 .cta-l span{display:block;font-size:11.5px;font-weight:600;color:var(--sub);margin-top:2px}
+.cta-l span.plannote{font-size:10.5px;color:var(--muted);margin-top:3px}
 .cta .btn{flex:none}
 
 /* ---------- timeline ---------- */
@@ -838,6 +839,7 @@ function todayYmd(){ return ymd(new Date()); }
 function fmtMd(s){ var d=parseYmd(s); return (d.getMonth()+1)+'/'+d.getDate(); }
 function fmtKo(s){ var d=parseYmd(s); return (d.getMonth()+1)+'월 '+d.getDate()+'일 ('+DOW[d.getDay()]+')'; }
 function fmtKoShort(s){ var d=parseYmd(s); return (d.getMonth()+1)+'월 '+d.getDate()+'일'; }
+function fmtMdDow(s){ var d=parseYmd(s); return (d.getMonth()+1)+'/'+d.getDate()+'('+DOW[d.getDay()]+')'; }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function n1(v){ var n=Number(v); return isFinite(n)? n.toFixed(1) : '—'; }
 function w0(v){ var n=Number(v); return (isFinite(n) && n>0)? n.toFixed(1) : '—'; }
@@ -1169,16 +1171,51 @@ function doseForDate(date){
   var r = getDose(weekNo(date));
   return (r && Number(r.dose)>0) ? Number(r.dose) : settings.currentDose;
 }
-function nextShot(){
-  var now = new Date();
-  var t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+/* 케어 예정일 — 요일이 바뀌는 구간은 날짜로 직접 적어 두고, 마지막 날짜 뒤로는
+   다시 7일 간격으로 이어져요. 비어 있으면 예전처럼 '정한 요일' 기준이에요. */
+var CARE_PLAN = ['2026-12-20', '2026-12-29', '2027-01-08'];
+
+/* 그날(t0) 20시를 기준으로 다음 케어 예정일을 찾아요. after 는 20시가 지났는지. */
+function shotFrom(t0, after){
+  if(CARE_PLAN.length){
+    for(var i=0;i<CARE_PLAN.length;i++){
+      var pd = parseYmd(CARE_PLAN[i]);
+      var pdiff = daysBetween(t0, pd);
+      if(pdiff > 0 || (pdiff === 0 && !after)) return pd;
+    }
+    var base = parseYmd(CARE_PLAN[CARE_PLAN.length-1]);
+    var k = Math.max(1, Math.ceil(-daysBetween(t0, base) / 7));
+    var nd = addDays(base, k*7);
+    if(daysBetween(t0, nd) === 0 && after) nd = addDays(nd, 7);
+    return nd;
+  }
   var wd = Number(settings.shotWeekday);
   if(settings.shotWeekday==null || !isFinite(wd)) wd = 1;
   var diff = (wd - t0.getDay() + 7) % 7;
   var d = addDays(t0, diff);
-  var isToday = (diff===0 && now.getHours() < 20);
-  if(diff===0 && now.getHours() >= 20) d = addDays(t0, 7);
-  return { date: ymd(d), days: daysBetween(t0,d), today: isToday, week: weekNo(d) };
+  if(diff === 0 && after) d = addDays(t0, 7);
+  return d;
+}
+
+/* 그 날짜가 케어 예정일인지 — 하루 전 20시 시점에서 본 다음 예정일이 그날이면 케어일 */
+function isShotDay(dateStr){
+  return ymd(shotFrom(addDays(parseYmd(dateStr), -1), true)) === dateStr;
+}
+
+function nextShot(){
+  var now = new Date();
+  var t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  var d = shotFrom(t0, now.getHours() >= 20);
+  var days = daysBetween(t0, d);
+  return { date: ymd(d), days: days, today: (days === 0), week: weekNo(d) };
+}
+
+/* 조정된 일정이 남아 있는 동안에만 보여 주는 짧은 안내 */
+function carePlanNote(){
+  if(!CARE_PLAN.length) return '';
+  if(todayYmd() > CARE_PLAN[CARE_PLAN.length-1]) return '';
+  var list = CARE_PLAN.map(fmtMdDow).join(' · ');
+  return '<span class="plannote">'+list+' 일정 · 이후 7일 간격</span>';
 }
 
 /* ================= weight series ================= */
@@ -2558,7 +2595,7 @@ function sleepSummary(date){
 function eventsFor(date){
   var evs = [];
   if(getVisit(date)) evs.push({ key:'hospital', icon:'🏥', label:'병원 방문' });
-  if(parseYmd(date).getDay() === Number(settings.shotWeekday)){
+  if(isShotDay(date)){
     evs.push({ key:'shot', icon:'💉', label: cycleLabel(weekNo(date))+' 투약' });
   }
   return evs;
@@ -2596,7 +2633,7 @@ function renderDash(){
   if(shot.today){
     html += '<span class="htag hot"><span class="pulse"></span>오늘 '+fmtMd(today)+' 20시 이후 '+cycleLabel(week)+' 투약</span>';
   } else {
-    html += '<span class="htag">💉 '+fmtKoShort(shot.date)+' 20시 이후 투약 · D-'+shot.days+'</span>';
+    html += '<span class="htag">💉 '+fmtMdDow(shot.date)+' 20시 이후 투약 · D-'+shot.days+'</span>';
   }
   html += '<span class="htag">'+(last? (lastIsToday?'오늘 체중 기록됨':'최근 '+fmtMd(last.date)+' '+w0(last.w)+' kg') : '체중 기록 전')+'</span>';
   html += '</div>';
@@ -3507,7 +3544,7 @@ function renderShot(){
     html += '<div class="cta done"><div class="cta-l"><b>'+cycleLabel(week)+' 케어 완료 ✓</b><span>'+fmtKo(cur.date)+(cur.time?' '+esc(cur.time):'')+' · '+fmtDose(cur.dose)+' mg'+(cur.pen?' · '+esc(penLabel(cur.pen)):'')+'</span></div>';
     html += '<button class="btn ghost sm" data-action="edit-dose" data-week="'+week+'">수정</button></div>';
   } else {
-    html += '<div class="cta"><div class="cta-l"><b>'+cycleLabel(week)+' 케어</b><span>'+(shot.today?'오늘 20시 이후 · ':'예정 '+fmtKoShort(shot.date)+' · ')+fmtDose(settings.currentDose)+' mg</span></div>';
+    html += '<div class="cta"><div class="cta-l"><b>'+cycleLabel(shot.today?week:shot.week)+' 케어</b><span>'+(shot.today?'오늘 20시 이후 · ':'예정 '+fmtMdDow(shot.date)+' · ')+fmtDose(settings.currentDose)+' mg</span>'+carePlanNote()+'</div>';
     html += '<button class="btn warm" data-action="quick-dose">오늘 투약 기록</button></div>';
   }
 
