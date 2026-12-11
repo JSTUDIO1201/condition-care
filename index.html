@@ -1197,6 +1197,15 @@ function shotFrom(t0, after){
   return d;
 }
 
+/* 그 주차에 예정된 날짜 — 주 시작일 직전 시점에서 본 다음 예정일이 그 주 안이면 그 날짜,
+   아니면 주 시작일 */
+function plannedDoseDate(w){
+  var ws = weekDate(w);
+  var we = ymd(addDays(parseYmd(ws), 6));
+  var d = ymd(shotFrom(addDays(parseYmd(ws), -1), true));
+  return (d >= ws && d <= we) ? d : ws;
+}
+
 /* 그 날짜가 케어 예정일인지 — 하루 전 20시 시점에서 본 다음 예정일이 그날이면 케어일 */
 function isShotDay(dateStr){
   return ymd(shotFrom(addDays(parseYmd(dateStr), -1), true)) === dateStr;
@@ -3601,7 +3610,7 @@ function renderShot(){
     var rowTop = Math.min(cLast, topWeek);
     for(var w=rowTop; w>=cFirst; w--){
       var rec = map[w];
-      var d = rec ? rec.date : weekDate(w);
+      var d = rec ? rec.date : plannedDoseDate(w);
       var isNow = (w === week);
       var wkCls = 'wk' + (rec? ' on':'') + (isNow && !rec? ' now':'');
       html += '<button class="tlrow" data-action="edit-dose" data-week="'+w+'">';
@@ -4234,7 +4243,7 @@ function openSlotSheet(date, slot){
 function openDoseSheet(absW){
   var absWeek = Math.max(1, Number(absW)||1);
   var exist = getDose(absWeek);
-  var defDate = (absWeek===weekNo(todayYmd()))? todayYmd() : weekDate(absWeek);
+  var defDate = (absWeek===weekNo(todayYmd()))? todayYmd() : plannedDoseDate(absWeek);
   var rec = exist || { cycle:cycleNo(absWeek), week:cycleWeek(absWeek), date:defDate, time:'', dose:Number(settings.currentDose), pen:'', site:'', memo:'' };
   sheetState = { kind:'dose', origWeek: exist? absWeek : null, cycle:Number(rec.cycle)||cycleNo(absWeek), week:Number(rec.week)||cycleWeek(absWeek), dose:Number(rec.dose), pen:penNorm(rec.pen||''), site:rec.site||'', date:rec.date, memo:rec.memo||'' };
   var body = '<div class="fields">';
