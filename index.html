@@ -1231,6 +1231,22 @@ function carePlanNote(){
   return '<span class="plannote">'+list+' 일정 · 이후 7일 간격</span>';
 }
 
+/* 병원 다음 방문 — '마지막 방문 + 28일' 대신, 미리 잡아 둔 방문일을 그날까지 보여 줘요.
+   그 날짜가 지나거나 그날 이후 방문 기록이 들어오면 다시 +28일 계산으로 돌아가요. */
+var HOSPITAL_PLAN = '2027-01-08';
+
+function nextVisitFrom(visits, t0){
+  if(!visits.length) return null;
+  var lastV = visits[visits.length-1];
+  var nd = addDays(parseYmd(lastV.date), 28);
+  var planned = false;
+  if(HOSPITAL_PLAN && lastV.date < HOSPITAL_PLAN && t0 <= HOSPITAL_PLAN){
+    nd = parseYmd(HOSPITAL_PLAN);
+    planned = true;
+  }
+  return { date: ymd(nd), days: daysBetween(parseYmd(t0), nd), planned: planned, last: lastV.date };
+}
+
 /* ================= weight series ================= */
 /* 체중 그래프 데이터: 인바디 체중 + 직접 입력한 체중을 날짜로 합쳐요.
    같은 날짜에 둘 다 있으면 직접 입력한 기록(cc.log)을 먼저 써요. */
@@ -3563,12 +3579,7 @@ function renderShot(){
 
   /* hospital */
   var visits = allVisits();
-  var nextV = null;
-  if(visits.length){
-    var lastV = visits[visits.length-1];
-    var nd = addDays(parseYmd(lastV.date), 28);
-    nextV = { date: ymd(nd), days: daysBetween(parseYmd(today), nd) };
-  }
+  var nextV = nextVisitFrom(visits, today);
   var todayVisit = getVisit(today);
 
   html += '<div class="card hosp">';
@@ -3580,7 +3591,9 @@ function renderShot(){
     var label = nextV.days === 0 ? 'D-DAY' : (nextV.days > 0 ? 'D-'+nextV.days : 'D+'+Math.abs(nextV.days));
     html += '<div class="dday"><div><p class="mini-t">다음 방문 예정</p><p class="dday-date">'+fmtKo(nextV.date)+'</p></div>';
     html += '<span class="dday-n '+cls+'">'+label+'</span></div>';
-    html += '<p class="hint">마지막 방문('+fmtMd(visits[visits.length-1].date)+') 기준 4주 뒤로 계산했어요.</p>';
+    html += '<p class="hint">'+(nextV.planned
+      ? '미리 잡아 둔 다음 방문일이에요. 방문을 기록하면 그날부터 4주 뒤로 다시 계산돼요.'
+      : '마지막 방문('+fmtMd(nextV.last)+') 기준 4주 뒤로 계산했어요.')+'</p>';
   } else {
     html += '<div class="dday"><div><p class="mini-t">다음 방문 예정</p><p class="dday-date">기록 없음</p></div></div>';
   }
