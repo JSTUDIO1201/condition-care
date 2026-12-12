@@ -20,6 +20,7 @@
   --bg:#F5F2EB; --card:#FFFDF8; --soft:#F7F3EA;
   --ink:#221E19; --sub:#6B6155; --muted:#9A8F80; --line:#E8E0D2;
   --accent:#0D7B6A; --accent-ink:#0A5B4E; --accent-soft:#E2F1EC;
+  --sleep:#5B67CA; --sleep-ink:#434EB2; --sleep-soft:#ECEEFF;
   --warm:#B96A25; --warm-soft:#FBEDDA; --warm-line:#EFD7B4;
   --red:#BB4034; --red-soft:#FAE6E2;
   --hero1:#06322C; --hero2:#0A5A4E; --hero3:#12897A;
@@ -34,6 +35,7 @@
     --bg:#121110; --card:#1C1A17; --soft:#232019;
     --ink:#F2EBE1; --sub:#B4A898; --muted:#85796B; --line:#2C2823;
     --accent:#4FC6AE; --accent-ink:#8CE2D0; --accent-soft:#14302A;
+    --sleep:#818CF8; --sleep-ink:#A5B4FC; --sleep-soft:#1D2242;
     --warm:#E3A469; --warm-soft:#2C2419; --warm-line:#3E3122;
     --red:#E98D80; --red-soft:#31201D;
     --hero1:#07211D; --hero2:#0A473E; --hero3:#0F6357;
@@ -1965,6 +1967,7 @@ function paintKcal(date){
 var SLOTS = {
   m: { title:'아침', icon:'🌅', sub:'08:00 전후 · 공복 체중·위장', fields:[
     { k:'weight', label:'공복 체중', type:'num', unit:'kg', step:'0.1', ph:'예: 65.0' },
+    { k:'scale', label:'체중계', type:'seg', options:['인바디','온베라','오아'] },
     { k:'weightNote', label:'체중 메모', type:'text', ph:'대변 후 공복 측정' },
     { k:'meal', label:'아침 식사', type:'area', ph:'예: 밥 반 공기 + 달걀', tags:['밥','국·찌개','달걀','반찬','우유','과일'] },
     { k:'kcal', label:'칼로리', type:'kcal' },
@@ -2694,6 +2697,9 @@ function renderDash(){
   html += '<p class="chart-note" id="chartNote">인바디 체중과 기록 체중을 함께 그렸어요.<br>점을 누르면 날짜·체중, 그래프를 좌우로 밀면 기간이 움직여요.</p>';
   html += '</div>';
 
+  /* 수면 시간 — 체중 변화 아래 */
+  html += sleepChartCardHTML();
+
   /* 오늘 체크인 — 증상 흐름 · 체중 변화 아래 */
   var o = getLog(today) || {};
   var evs = eventsFor(today);
@@ -2741,7 +2747,7 @@ function renderDash(){
   html += '</div>';
 
   $('#v-dash').innerHTML = html;
-  requestAnimationFrame(drawChart);
+  requestAnimationFrame(function(){ drawChart(); drawSleepChart(); });
 }
 
 /* ================= 오늘 체크인 · 지금 시간대 영양제 ================= */
@@ -3180,8 +3186,195 @@ function showTip(el, i, px, py){
   if(!box || !tip) return;
   var p = chartPts[Number(i)];
   if(!p) return;
-  var src = p.src==='inbody' ? ' · 인바디' : (p.src==='log' ? ' · 직접 기록' : ' · 시작');
-  tip.innerHTML = '<b>'+esc(fmtKo(p.date))+'</b><span>'+n1(p.w)+' kg'+src+'</span>';
+  var lgW = getLog(p.date), ibW = getInbody(p.date);
+  var sc = p.src==='inbody' ? (ibW && ibW.scale) : (p.src==='log' ? (lgW && lgW.m && lgW.m.scale) : '');
+  var src = sc ? (' · '+sc) : (p.src==='inbody' ? ' · 인바디' : (p.src==='log' ? ' · 직접 기록' : ' · 시작'));
+  tip.innerHTML = '<b>'+esc(fmtKo(p.date))+'</b><span>'+n1(p.w)+' kg'+esc(src)+'</span>';
+  tip.hidden = false;
+  var tw = tip.offsetWidth, th = tip.offsetHeight;
+  var left = Math.min(Math.max(px - tw/2, 2), box.clientWidth - tw - 2);
+  var top = Math.max(py - th - 12, 2);
+  tip.style.left = left+'px';
+  tip.style.top = top+'px';
+}
+
+/* ================= 수면 시간 그래프 ================= */
+var sleepChartPts = [];
+var sRange = '14d'; /* '7d' | '14d' | 'all' */
+try{
+  var _sr = sessionStorage.getItem('cc.srange');
+  if(_sr==='7d' || _sr==='14d' || _sr==='all') sRange = _sr;
+}catch(e){}
+
+function sleepSeries(){
+  var out = [];
+  allLogDates().forEach(function(d){
+    var recs = sleepRecords(d);
+    if(!recs.length) return;
+    var night = 0, nap = 0, qual = '';
+    recs.forEach(function(r){
+      var h = sleepRecHours(r);
+      if(!(h > 0)) return;
+      if(r.nap) nap += h;
+      else night += h;
+      if(!qual && r.quality) qual = r.quality;
+    });
+    var total = Math.round((night + nap) * 10) / 10;
+    if(total > 0){
+      out.push({
+        date: d,
+        h: total,
+        night: Math.round(night * 10) / 10,
+        nap: Math.round(nap * 10) / 10,
+        quality: qual
+      });
+    }
+  });
+  return out;
+}
+function sleepChartSlice(all){
+  if(sRange==='all' || !all.length) return all;
+  var days = (sRange==='7d') ? 7 : 14;
+  var cut = ymd(addDays(parseYmd(todayYmd()), -(days - 1)));
+  var sub = all.filter(function(p){ return p.date >= cut; });
+  return sub.length ? sub : all.slice(-days);
+}
+function sleepChartCardHTML(){
+  var all = sleepSeries();
+  var pts = sleepChartSlice(all);
+  var avg = pts.length ? (pts.reduce(function(a,b){ return a + b.h; }, 0) / pts.length) : 0;
+  var latest = pts.length ? pts[pts.length - 1] : null;
+  var sub = pts.length
+    ? ('평균 '+avg.toFixed(1)+'시간 · '+pts.length+'일 기록'+(all.length > pts.length ? ' (전체 '+all.length+'일)' : ''))
+    : '컨디션 탭에서 수면 시간을 적으면 그래프가 그려져요';
+  var badge = latest ? ('최근 '+latest.h.toFixed(1)+'h') : '기록 없음';
+
+  var html = '<div class="card chartcard">';
+  html += '<div class="card-h"><div><p class="card-t">수면 시간</p><p class="card-sub" id="sSub">'+esc(sub)+'</p></div>';
+  html += '<span class="delta" id="sBadge" style="color:var(--sleep-ink);background:var(--sleep-soft)">'+esc(badge)+'</span></div>';
+  html += '<div class="wcontrols" style="margin-bottom:6px"><div class="wseg" role="tablist" aria-label="수면 그래프 기간">';
+  [['7d','7일'],['14d','14일'],['all','전체']].forEach(function(p){
+    var on = (sRange === p[0]);
+    html += '<button type="button"'+(on?' class="on"':'')+' data-action="srange" data-range="'+p[0]+'" role="tab" aria-selected="'+(on?'true':'false')+'">'+p[1]+'</button>';
+  });
+  html += '</div></div>';
+  html += '<div class="chart" id="sleepChartBox"><svg id="sleepChartSvg" role="img" aria-label="수면 시간 그래프"></svg><div class="tip" id="sleepChartTip" hidden></div></div>';
+  html += '<p class="chart-note">밤잠과 낮잠을 합한 하루 수면 시간이에요. 점선은 7시간 기준선이에요.<br>점을 누르면 날짜별 수면 시간을 볼 수 있어요.</p>';
+  html += '</div>';
+  return html;
+}
+function drawSleepChart(){
+  var box = $('#sleepChartBox');
+  var svg = $('#sleepChartSvg');
+  if(!box || !svg) return;
+  var W = box.clientWidth, H = box.clientHeight;
+  if(W < 60 || H < 60) return;
+
+  var all = sleepSeries();
+  var pts = sleepChartSlice(all);
+  sleepChartPts = pts;
+
+  var avg = pts.length ? (pts.reduce(function(a,b){ return a + b.h; }, 0) / pts.length) : 0;
+  var sSub = $('#sSub');
+  if(sSub){
+    sSub.textContent = pts.length
+      ? ('평균 '+avg.toFixed(1)+'시간 · '+pts.length+'일 기록'+(all.length > pts.length ? ' (전체 '+all.length+'일)' : ''))
+      : '컨디션 탭에서 수면 시간을 적으면 그래프가 그려져요';
+  }
+  var sBadge = $('#sBadge');
+  if(sBadge){
+    sBadge.textContent = pts.length ? ('최근 '+pts[pts.length-1].h.toFixed(1)+'h') : '기록 없음';
+  }
+  $$('[data-action="srange"]').forEach(function(b){
+    var on = b.dataset.range === sRange;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on?'true':'false');
+  });
+
+  var PL = 34, PR = 14, PT = 14, PB = 21;
+  var iw = W - PL - PR, ih = H - PT - PB;
+  var g = '';
+
+  if(!pts.length){
+    g += '<text x="'+(W/2)+'" y="'+(H/2-4)+'" text-anchor="middle" font-size="12" font-weight="800" fill="var(--muted)">아직 수면 시간 기록이 없어요</text>';
+    g += '<text x="'+(W/2)+'" y="'+(H/2+14)+'" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--muted)">컨디션 탭 › 수면 카드에서 입력해 보세요</text>';
+    svg.setAttribute('viewBox','0 0 '+W+' '+H);
+    svg.setAttribute('width', W);
+    svg.setAttribute('height', H);
+    svg.innerHTML = g;
+    return;
+  }
+
+  var vals = pts.map(function(p){ return p.h; });
+  var lo = Math.max(0, Math.floor(Math.min.apply(null, vals.concat([5])) - 1));
+  var hi = Math.ceil(Math.max.apply(null, vals.concat([8])) + 1);
+  if(hi - lo < 4) hi = lo + 4;
+  var step = (hi - lo > 8) ? 3 : 2;
+  var tickLo = Math.ceil(lo/step)*step;
+  var tickHi = Math.floor(hi/step)*step;
+
+  var times = pts.map(function(p){ return parseYmd(p.date).getTime(); });
+  var x0 = times[0], x1 = times[times.length - 1];
+  if(x1 === x0){ x0 -= 86400000; x1 += 86400000; }
+  function sx(t){ return PL + (t - x0) / (x1 - x0) * iw; }
+  function sy(v){ return PT + (hi - v) / (hi - lo) * ih; }
+
+  for(var val=tickLo; val<=tickHi+0.001; val+=step){
+    var y = sy(val);
+    g += '<line x1="'+PL+'" y1="'+y.toFixed(1)+'" x2="'+(W-PR)+'" y2="'+y.toFixed(1)+'" stroke="var(--line)" stroke-width="1"/>';
+    g += '<text x="'+(PL-7)+'" y="'+(y+3.4).toFixed(1)+'" text-anchor="end" font-size="9.5" font-weight="700" fill="var(--muted)">'+val+'h</text>';
+  }
+  if(7 >= lo && 7 <= hi){
+    var y7 = sy(7);
+    g += '<line x1="'+PL+'" y1="'+y7.toFixed(1)+'" x2="'+(W-PR)+'" y2="'+y7.toFixed(1)+'" stroke="var(--sleep)" stroke-width="1.2" stroke-dasharray="5 4" opacity=".6"/>';
+    g += '<text x="'+(W-PR)+'" y="'+(y7-5).toFixed(1)+'" text-anchor="end" font-size="9" font-weight="800" fill="var(--sleep-ink)">7시간</text>';
+  }
+
+  var coords = pts.map(function(p){ return { x:sx(parseYmd(p.date).getTime()), y:sy(p.h), p:p }; });
+  var dense = pts.length > 20;
+  if(coords.length > 1){
+    var lineD = coords.map(function(c,i){ return (i?'L':'M')+c.x.toFixed(1)+' '+c.y.toFixed(1); }).join(' ');
+    var areaD = lineD + ' L'+coords[coords.length-1].x.toFixed(1)+' '+(H-PB)+' L'+coords[0].x.toFixed(1)+' '+(H-PB)+' Z';
+    g += '<defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--sleep)" stop-opacity=".26"/><stop offset="100%" stop-color="var(--sleep)" stop-opacity="0"/></linearGradient></defs>';
+    g += '<path d="'+areaD+'" fill="url(#sg)"/>';
+    g += '<path d="'+lineD+'" fill="none" stroke="var(--sleep)" stroke-width="'+(dense?2:2.4)+'" stroke-linejoin="round" stroke-linecap="round"/>';
+  }
+  coords.forEach(function(c,i){
+    var isLast = i === coords.length - 1;
+    var r = isLast ? 5 : (dense ? 2.6 : 3.6);
+    if(isLast) g += '<circle cx="'+c.x.toFixed(1)+'" cy="'+c.y.toFixed(1)+'" r="9" fill="var(--sleep)" opacity=".15"/>';
+    g += '<circle cx="'+c.x.toFixed(1)+'" cy="'+c.y.toFixed(1)+'" r="'+r+'" fill="'+(isLast?'var(--sleep)':'var(--card)')+'" stroke="var(--sleep)" stroke-width="'+(dense&&!isLast?1.6:2)+'" data-action="spoint" data-i="'+i+'" data-px="'+c.x.toFixed(1)+'" data-py="'+c.y.toFixed(1)+'" tabindex="0" role="button" aria-label="'+fmtKo(c.p.date)+' '+c.p.h.toFixed(1)+'시간"/>';
+    if(isLast) g += '<text x="'+Math.min(Math.max(c.x, PL+16), W-PR-16).toFixed(1)+'" y="'+(c.y-13).toFixed(1)+'" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--sleep-ink)">'+c.p.h.toFixed(1)+'h</text>';
+    else if(pts.length <= 7) g += '<text x="'+Math.min(Math.max(c.x, PL+16), W-PR-16).toFixed(1)+'" y="'+Math.max(PT+9, c.y-10).toFixed(1)+'" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--sub)">'+c.p.h.toFixed(1)+'</text>';
+  });
+
+  var lastX = -999;
+  coords.forEach(function(c,i){
+    var isLast = i === coords.length - 1;
+    if(!isLast && (c.x - lastX < 36)) return;
+    if(isLast && (c.x - lastX < 28)) return;
+    var tx = Math.min(Math.max(c.x, PL+12), W-PR-12);
+    g += '<text x="'+tx.toFixed(1)+'" y="'+(H-5)+'" text-anchor="middle" font-size="9.5" font-weight="'+(isLast?'900':'700')+'" fill="'+(isLast?'var(--sleep-ink)':'var(--muted)')+'">'+fmtMd(c.p.date)+'</text>';
+    lastX = c.x;
+  });
+
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);
+  svg.setAttribute('width', W);
+  svg.setAttribute('height', H);
+  svg.innerHTML = g;
+  var tip = $('#sleepChartTip');
+  if(tip) tip.hidden = true;
+}
+function showSleepTip(el, i, px, py){
+  var box = $('#sleepChartBox');
+  var tip = $('#sleepChartTip');
+  if(!box || !tip) return;
+  var p = sleepChartPts[Number(i)];
+  if(!p) return;
+  var detail = p.h.toFixed(1)+'시간';
+  if(p.nap > 0) detail += ' (밤 '+p.night.toFixed(1)+' · 낮잠 '+p.nap.toFixed(1)+')';
+  if(p.quality) detail += ' · '+p.quality;
+  tip.innerHTML = '<b>'+esc(fmtKo(p.date))+'</b><span>'+esc(detail)+'</span>';
   tip.hidden = false;
   var tw = tip.offsetWidth, th = tip.offsetHeight;
   var left = Math.min(Math.max(px - tw/2, 2), box.clientWidth - tw - 2);
@@ -3363,6 +3556,7 @@ function renderInbody(){
     html += r.photo ? '<img class="ib-thumb" src="'+r.photo+'" alt="'+esc(fmtKoShort(r.date))+' 인바디 결과지">' : '<span class="ib-thumb ph">🧾</span>';
     html += '<span class="ib-rb"><b>'+fmtKo(r.date)+'</b><span>'+(bits.length?esc(bits.join(' · ')):'수치 없음 · 눌러서 입력')+'</span></span>';
     if(r.photo) html += '<span class="ib-tag">사진</span>';
+    if(r.scale) html += '<span class="ib-tag">'+esc(r.scale)+'</span>';
     html += '<span class="ib-rgo">›</span></button>';
   });
   html += '</div></div>';
@@ -3532,9 +3726,14 @@ function handleInbodyPhoto(input){
 function openInbodySheet(date){
   var rec = date ? getInbody(date) : null;
   var d = rec ? rec.date : todayYmd();
-  sheetState = { kind:'inbody', origDate: rec ? rec.date : null, photo: rec ? (rec.photo||'') : '' };
+  sheetState = { kind:'inbody', origDate: rec ? rec.date : null, photo: rec ? (rec.photo||'') : '', scale: rec ? (rec.scale||'') : '' };
   var body = '<div class="fields">';
   body += '<label class="field"><span class="fl">측정 날짜</span><input class="input" type="date" id="ibDate" value="'+esc(d)+'"></label>';
+  body += '<div class="field"><span class="fl">체중계 종류</span><div class="seg seggroup">';
+  ['인바디','온베라','오아'].forEach(function(sc){
+    body += '<button type="button" class="seg-btn'+(sheetState.scale===sc?' on':'')+'" data-action="ib-scale" data-val="'+esc(sc)+'">'+esc(sc)+'</button>';
+  });
+  body += '</div></div>';
   body += '<div class="field"><span class="fl">인바디 결과지 사진 <i>선택</i></span><div class="ib-photo">';
   body += '<img id="ibPhotoPrev" data-action="view-photo" alt="인바디 결과지 미리보기"'+(sheetState.photo ? ' src="'+sheetState.photo+'"' : ' hidden')+'>';
   body += '<label class="pick">📷 사진 선택<input type="file" accept="image/*" id="ibPhoto"></label>';
@@ -4385,6 +4584,23 @@ document.addEventListener('click', function(e){
   if(a==='tab'){ goTab(el.dataset.tab); return; }
 
   if(a==='point'){ showTip(el, el.dataset.i, parseFloat(el.dataset.px), parseFloat(el.dataset.py)); return; }
+  if(a==='spoint'){ showSleepTip(el, el.dataset.i, parseFloat(el.dataset.px), parseFloat(el.dataset.py)); return; }
+  if(a==='srange'){
+    var sr5 = el.dataset.range;
+    if(sr5==='7d' || sr5==='14d' || sr5==='all'){
+      sRange = sr5;
+      try{ sessionStorage.setItem('cc.srange', sRange); }catch(e){}
+      drawSleepChart();
+    }
+    return;
+  }
+  if(a==='ib-scale'){
+    var scVal = el.dataset.val;
+    sheetState.scale = (sheetState.scale === scVal) ? '' : scVal;
+    var grp = el.closest('.seggroup');
+    if(grp) $$('.seg-btn', grp).forEach(function(b){ b.classList.toggle('on', b.dataset.val === sheetState.scale); });
+    return;
+  }
 
   if(a==='wrange'){
     var r5 = el.dataset.range;
@@ -4828,6 +5044,7 @@ document.addEventListener('click', function(e){
     }
     var ibMemoVal = String($('#ibMemo').value || '').trim();
     if(ibMemoVal) ibRec.memo = ibMemoVal;
+    if(sheetState.scale) ibRec.scale = sheetState.scale;
     if(sheetState.photo) ibRec.photo = sheetState.photo;
     if(!ibAny && !ibRec.photo && !ibRec.memo){ toast('수치나 사진을 하나 이상 넣어 주세요'); return; }
     if(!saveInbodyRecord(ibRec, sheetState.origDate)) return;
@@ -4987,7 +5204,7 @@ var rT = null;
 window.addEventListener('resize', function(){
   if(rT) clearTimeout(rT);
   rT = setTimeout(function(){
-    if(currentTab==='dash') drawChart();
+    if(currentTab==='dash'){ drawChart(); drawSleepChart(); }
     else if(currentTab==='inbody') drawInbodyChart();
   }, 160);
 });
