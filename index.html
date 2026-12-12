@@ -3098,7 +3098,7 @@ function drawChart(){
   var tickLo = Math.ceil(lo/step)*step;
   var tickHi = Math.floor(hi/step)*step;
 
-  var PL = 34, PR = 14, PT = 14, PB = 21;
+  var PL = 38, PR = 16, PT = 22, PB = 22;
   var iw = W - PL - PR, ih = H - PT - PB;
   var x0 = v.x0, x1 = v.x1;
   function sx(t){ return PL + (t-x0)/(x1-x0)*iw; }
@@ -3148,8 +3148,8 @@ function drawChart(){
       var r = isLast ? 5 : (dense ? 2.6 : 3.6);
       if(isLast) g += '<circle cx="'+c.x.toFixed(1)+'" cy="'+c.y.toFixed(1)+'" r="9" fill="var(--accent)" opacity=".14"/>';
       g += '<circle cx="'+c.x.toFixed(1)+'" cy="'+c.y.toFixed(1)+'" r="'+r+'" fill="'+(isLast?'var(--accent)':'var(--card)')+'" stroke="var(--accent)" stroke-width="'+(dense&&!isLast?1.6:2)+'" data-action="point" data-i="'+i+'" data-px="'+c.x.toFixed(1)+'" data-py="'+c.y.toFixed(1)+'" tabindex="0" role="button" aria-label="'+fmtKo(c.p.date)+' '+n1(c.p.w)+'킬로그램"/>';
-      if(isLast) g += '<text x="'+Math.min(Math.max(c.x, PL+16), W-PR-16).toFixed(1)+'" y="'+(c.y-14).toFixed(1)+'" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--accent)">'+n1(c.p.w)+'</text>';
-      else if(pts.length <= 5 && v.daySelT == null) g += '<text x="'+Math.min(Math.max(c.x, PL+16), W-PR-16).toFixed(1)+'" y="'+Math.max(PT+8, c.y-11).toFixed(1)+'" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--sub)">'+n1(c.p.w)+'</text>';
+      if(isLast) g += '<text x="'+Math.min(Math.max(c.x, PL+18), W-PR-18).toFixed(1)+'" y="'+Math.max(12, c.y-13).toFixed(1)+'" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--accent)">'+n1(c.p.w)+'</text>';
+      else if(pts.length <= 5 && v.daySelT == null) g += '<text x="'+Math.min(Math.max(c.x, PL+18), W-PR-18).toFixed(1)+'" y="'+Math.max(12, c.y-11).toFixed(1)+'" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--sub)">'+n1(c.p.w)+'</text>';
     });
   } else {
     g += '<text x="'+(W/2)+'" y="'+(H/2-6)+'" text-anchor="middle" font-size="12" font-weight="800" fill="var(--muted)">이 기간에는 체중 기록이 없어요</text>';
@@ -3292,7 +3292,7 @@ function drawSleepChart(){
     b.setAttribute('aria-selected', on?'true':'false');
   });
 
-  var PL = 34, PR = 14, PT = 14, PB = 21;
+  var PL = 34, PR = 14, PT = 22, PB = 22;
   var iw = W - PL - PR, ih = H - PT - PB;
   var g = '';
 
@@ -3307,12 +3307,13 @@ function drawSleepChart(){
   }
 
   var vals = pts.map(function(p){ return p.h; });
-  var lo = Math.max(0, Math.floor(Math.min.apply(null, vals.concat([5])) - 1));
-  var hi = Math.ceil(Math.max.apply(null, vals.concat([8])) + 1);
-  if(hi - lo < 4) hi = lo + 4;
-  var step = (hi - lo > 8) ? 3 : 2;
-  var tickLo = Math.ceil(lo/step)*step;
-  var tickHi = Math.floor(hi/step)*step;
+  var lo = 0;
+  var maxVal = Math.max.apply(null, vals.concat([8]));
+  var hi = Math.ceil(maxVal + Math.max(1, maxVal * 0.12));
+  var step = (hi > 12) ? 3 : 2;
+  hi = Math.ceil(hi / step) * step;
+  var tickLo = 0;
+  var tickHi = hi;
 
   var times = pts.map(function(p){ return parseYmd(p.date).getTime(); });
   var x0 = times[0], x1 = times[times.length - 1];
@@ -3360,8 +3361,8 @@ function drawSleepChart(){
     }
     g += '<rect x="'+(c.x - Math.max(bw/2, 10)).toFixed(1)+'" y="'+PT+'" width="'+Math.max(bw, 20)+'" height="'+(baseY - PT)+'" fill="transparent" data-action="spoint" data-i="'+i+'" data-px="'+c.x.toFixed(1)+'" data-py="'+topY.toFixed(1)+'" tabindex="0" role="button" aria-label="'+fmtKo(c.p.date)+' '+c.p.h.toFixed(1)+'시간"/>';
 
-    if(isLast) g += '<text x="'+Math.min(Math.max(c.x, PL+16), W-PR-16).toFixed(1)+'" y="'+(topY-6).toFixed(1)+'" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--sleep-ink)">'+c.p.h.toFixed(1)+'h</text>';
-    else if(pts.length <= 7) g += '<text x="'+Math.min(Math.max(c.x, PL+16), W-PR-16).toFixed(1)+'" y="'+Math.max(PT+9, topY-5).toFixed(1)+'" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--sub)">'+c.p.h.toFixed(1)+'</text>';
+    if(isLast) g += '<text x="'+Math.min(Math.max(c.x, PL+18), W-PR-18).toFixed(1)+'" y="'+Math.max(12, topY-6).toFixed(1)+'" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--sleep-ink)">'+c.p.h.toFixed(1)+'h</text>';
+    else if(pts.length <= 7) g += '<text x="'+Math.min(Math.max(c.x, PL+18), W-PR-18).toFixed(1)+'" y="'+Math.max(12, topY-5).toFixed(1)+'" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--sub)">'+c.p.h.toFixed(1)+'</text>';
   });
 
   var lastX = -999;
@@ -3613,19 +3614,21 @@ function drawInbodyChart(){
   if(W < 60 || H < 60) return;
 
   var vals = pts.map(function(p){ return p.v; });
-  var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+  var minV = Math.min.apply(null, vals), maxV = Math.max.apply(null, vals);
+  var lo = minV, hi = maxV;
   var minSpan = def.dec > 1 ? 0.2 : (def.k==='bmr' ? 40 : 1.2);
   if(hi - lo < minSpan){
     var mid = (hi + lo) / 2;
     lo = mid - minSpan/2; hi = mid + minSpan/2;
   }
-  var pad = (hi - lo) * 0.18;
+  var pad = (hi - lo) * 0.22;
   var ticks = ibTicks(lo - pad, hi + pad, 4);
-  lo = ticks[0]; hi = ticks[ticks.length-1];
+  lo = Math.min(ticks[0], minV - pad * 0.5);
+  hi = Math.max(ticks[ticks.length-1], maxV + pad * 0.5);
   var step = ticks.length > 1 ? ticks[1]-ticks[0] : 1;
   var tdec = step < 0.09 ? 2 : (step < 0.95 ? 1 : 0);
 
-  var PL = 38, PR = 16, PT = 18, PB = 24;
+  var PL = 42, PR = 18, PT = 22, PB = 24;
   var iw = W - PL - PR, ih = H - PT - PB;
   var t0 = parseYmd(pts[0].date).getTime();
   var t1 = parseYmd(pts[pts.length-1].date).getTime();
@@ -3671,7 +3674,7 @@ function drawInbodyChart(){
     var isLast = i === coords.length-1;
     if(isLast) g += '<circle cx="'+c.x.toFixed(1)+'" cy="'+c.y.toFixed(1)+'" r="9" fill="var(--accent)" opacity=".14"/>';
     g += '<circle cx="'+c.x.toFixed(1)+'" cy="'+c.y.toFixed(1)+'" r="'+(isLast?4.8:3.6)+'" fill="'+(isLast?'var(--accent)':'var(--card)')+'" stroke="var(--accent)" stroke-width="2" data-action="ib-point" data-i="'+i+'" data-px="'+c.x.toFixed(1)+'" data-py="'+c.y.toFixed(1)+'" tabindex="0" role="button" aria-label="'+esc(fmtKo(c.p.date)+' '+nf(c.p.v,def.dec)+def.unit)+'"/>';
-    if(isLast) g += '<text x="'+c.x.toFixed(1)+'" y="'+(c.y-14).toFixed(1)+'" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--accent)">'+nf(c.p.v,def.dec)+'</text>';
+    if(isLast) g += '<text x="'+Math.min(Math.max(c.x, PL+18), W-PR-18).toFixed(1)+'" y="'+Math.max(12, c.y-13).toFixed(1)+'" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--accent)">'+nf(c.p.v,def.dec)+'</text>';
   });
 
   svg.setAttribute('viewBox','0 0 '+W+' '+H);
