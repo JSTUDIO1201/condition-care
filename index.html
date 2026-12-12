@@ -189,7 +189,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .kbar{height:7px;border-radius:999px;background:var(--soft);border:1px solid var(--line);margin-top:9px;overflow:hidden}
 .kbar i{display:block;height:100%;border-radius:999px;background:var(--accent);transition:width .25s}
 .kbar.over i{background:var(--warm)}
-.kparts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:11px;position:relative;z-index:1}
+.kparts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-top:11px;position:relative;z-index:1}
 .kp{background:var(--soft);border:1px solid var(--line);border-radius:11px;padding:7px 4px;text-align:center;min-width:0}
 .kp span{display:block;font-size:9.5px;font-weight:800;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kp b{display:block;font-size:12.5px;font-weight:800;margin-top:2px;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -484,6 +484,34 @@ input[type=date]{min-height:40px}
 .snackitem .input,.snackitem .area{background:var(--card);padding:7px 10px;font-size:13px}
 .addsnack{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:9px;padding:10px;border-radius:12px;border:1px dashed var(--line);font-size:12px;font-weight:800;color:var(--accent-ink);background:var(--card)}
 .addsnack:active{background:var(--accent-soft)}
+
+/* ---------- ☕ 커피 · 하루 여러 잔 ---------- */
+.coffeeitem{display:grid;gap:7px;background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:9px 10px}
+.coffeeitem+.coffeeitem{margin-top:8px}
+.coffeetop-t{flex:1;min-width:0;font-size:11px;font-weight:700;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.coffeeitem .input{background:var(--card);padding:8px 10px;font-size:13px}
+.timerow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:5px;align-items:center}
+.timerow .tf{background:var(--card);min-height:38px;padding:6px 8px;gap:4px}
+.timerow .tf .tfi{font-size:10.5px;opacity:.7}
+.timerow .tf .tfv{font-size:13px}
+.timerow .tf.empty .tfv{font-size:11.5px}
+.timerow .tf .tfh{display:none}
+.ttilde{font-size:12px;font-weight:800;color:var(--muted);text-align:center}
+.caferow{display:flex;gap:6px;align-items:center}
+.caferow .cafewrap{flex:1 1 48%;min-width:0}
+.caferow .input{flex:1 1 48%;min-width:0}
+.cafewrap{position:relative;min-width:0}
+.cafesel{-webkit-appearance:none;appearance:none;width:100%;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:8px 24px 8px 10px;font-size:13px;font-weight:700;color:var(--ink);min-height:38px}
+.cafesel.empty{color:var(--muted)}
+.cafewrap::after{content:"▾";position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:9px;color:var(--muted);pointer-events:none}
+.sizeseg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;width:100%;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:3px}
+.sizeseg .seg-btn{text-align:center;padding:7px 2px;font-size:11.5px;line-height:1.15;border-radius:9px;min-width:0}
+.sizeseg .seg-btn .szh{display:block;font-size:8.5px;font-weight:700;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sizeseg .seg-btn.on .szh{color:var(--accent-ink)}
+.coffeechips .medchip{background:var(--card)}
+.coffeetools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+.coffeetools .hint{margin:0;font-size:11px;line-height:1.35;font-weight:600;color:var(--muted)}
+.coffeecnt{flex:none;font-size:10.5px;font-weight:800;color:var(--accent-ink);background:var(--accent-soft);border-radius:999px;padding:3px 8px;white-space:nowrap}
 .medchips{display:flex;flex-wrap:wrap;gap:5px}
 .medchip{padding:5px 9px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:11.5px;font-weight:700;color:var(--muted)}
 .medchip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-ink)}
@@ -713,6 +741,9 @@ input[type=date]{min-height:40px}
   .hero-dose{font-size:27px}
   .hero-w{font-size:16px}
   .sumi .v{font-size:11.5px}
+  .kparts{gap:3px}
+  .kp span{font-size:9px}
+  .kp b{font-size:11.5px}
 }
 </style>
 </head>
@@ -952,12 +983,12 @@ function setLogField(date, path, val){
     if(!o[slot] || typeof o[slot]!=='object') o[slot] = {};
     o[slot][key] = val;
   } else {
-    /* 여러 개 쌓이는 목록: snacks.0.item · sleep.0.hours · meds.0.name */
+    /* 여러 개 쌓이는 목록: snacks.0.item · sleep.0.hours · meds.0.name · coffee.0.menu */
     var arr = o[seg[0]];
-    if(!Array.isArray(arr)) arr = o[seg[0]] = (seg[0]==='snacks') ? snackList(o) : (seg[0]==='meds' ? medList(o) : []);
+    if(!Array.isArray(arr)) arr = o[seg[0]] = (seg[0]==='snacks') ? snackList(o) : (seg[0]==='meds' ? medList(o) : (seg[0]==='coffee' ? coffeeList(o) : []));
     var i = Number(seg[1]);
     if(!isFinite(i) || i < 0) return;
-    while(arr.length <= i) arr.push(seg[0]==='sleep' ? { bed:'', wake:'', hours:'', quality:'', note:'', nap:false } : (seg[0]==='meds' ? { time:'', kind:'', name:'', note:'' } : { time:'', item:'', kcal:'' }));
+    while(arr.length <= i) arr.push(seg[0]==='sleep' ? { bed:'', wake:'', hours:'', quality:'', note:'', nap:false } : (seg[0]==='meds' ? { time:'', kind:'', name:'', note:'' } : (seg[0]==='coffee' ? coffeeBlank() : { time:'', item:'', kcal:'' })));
     if(!arr[i] || typeof arr[i] !== 'object') arr[i] = {};
     arr[i][seg[2]] = val;
   }
@@ -1023,6 +1054,127 @@ function saveMeds(date, list){
   });
   queueSave(date);
   return o.meds;
+}
+
+/* ================= coffee · 하루 여러 잔 마신 커피 =================
+   새 기록은 cc.log.YYYY-MM-DD 안의 coffee 배열에 쌓아요. 한 잔은
+   { start, end, cafe, cafeName, size, menu, kcal, kcalAuto } 모양이에요.
+   · start·end : 24시간제 다이얼로 고른 마신 시간 (끝은 비워 둘 수 있어요)
+   · cafe      : 스타벅스 · 매머드 · 메가커피 · 빽다방 · 그 외
+   · cafeName  : '그 외'일 때 직접 적은 커피집 이름
+   · size      : 기본(Tall·M) · 라지(Grande·L) · 벤티(Venti·메가 XL)
+   · kcal      : 메뉴 사전 값 × 사이즈로 자동 계산, 직접 고칠 수도 있어요 */
+var CAFE_OPTIONS = ['스타벅스','매머드','메가커피','빽다방','그 외'];
+var COFFEE_SIZES = [
+  { v:'기본', h:'Tall · M', f:1 },
+  { v:'라지', h:'Grande · L', f:1.45 },
+  { v:'벤티', h:'Venti · 메가 XL', f:1.9 }
+];
+var COFFEE_MENUS = ['아메리카노','아이스 아메리카노','카페라떼','바닐라라떼','카푸치노','콜드브루','돌체라떼','흑당라떼','초코라떼','녹차라떼'];
+function coffeeBlank(){ return { start:'', end:'', cafe:'', cafeName:'', size:'', menu:'', kcal:'', kcalAuto:true }; }
+function coffeeFilled(x){
+  if(!x || typeof x !== 'object') return false;
+  var keys = ['start','end','cafe','cafeName','size','menu','kcal'];
+  for(var i=0;i<keys.length;i++){ if(String(x[keys[i]]==null?'':x[keys[i]]).trim()) return true; }
+  return false;
+}
+function coffeeList(o){
+  if(!o) return [];
+  if(Array.isArray(o.coffee)) return o.coffee;
+  return [];
+}
+function coffeeItem(o, i){
+  var l = coffeeList(o);
+  return (l && l[i]) || {};
+}
+function saveCoffee(date, list){
+  var o = getLog(date, true);
+  o.coffee = (list||[]).map(function(x){
+    return {
+      start:String(x&&x.start!=null? x.start : ''),
+      end:String(x&&x.end!=null? x.end : ''),
+      cafe:String(x&&x.cafe!=null? x.cafe : ''),
+      cafeName:String(x&&x.cafeName!=null? x.cafeName : ''),
+      size:String(x&&x.size!=null? x.size : ''),
+      menu:String(x&&x.menu!=null? x.menu : ''),
+      kcal:String(x&&x.kcal!=null? x.kcal : ''),
+      kcalAuto:(x && x.kcalAuto === false) ? false : true
+    };
+  });
+  queueSave(date);
+  return o.coffee;
+}
+function coffeeSizeInfo(v){
+  for(var i=0;i<COFFEE_SIZES.length;i++){ if(COFFEE_SIZES[i].v === v) return COFFEE_SIZES[i]; }
+  return null;
+}
+function coffeeSizeText(v){
+  var s = coffeeSizeInfo(v);
+  return s ? (s.v + '(' + s.h + ')') : '';
+}
+function coffeeCafeText(x){
+  x = x || {};
+  var c = String(x.cafe||'').trim();
+  if(c === '그 외') return String(x.cafeName||'').trim() || '그 외';
+  return c;
+}
+function coffeeTimeText(x){
+  x = x || {};
+  var a = String(x.start||'').trim(), b = String(x.end||'').trim();
+  if(a && b) return a + '–' + b;
+  if(a) return a + '~';
+  if(b) return '~' + b;
+  return '';
+}
+/* 메뉴 사전(estimateKcal) 값에 사이즈 계수를 곱해요 — 기본 1배 · 라지 1.45배 · 벤티 1.9배 */
+function coffeeKcalOf(x){
+  x = x || {};
+  var menu = String(x.menu||'').trim();
+  if(!menu) return null;
+  var est = estimateKcal(menu);
+  if(est.total == null) return null;
+  var s = coffeeSizeInfo(String(x.size||''));
+  return { base:est.total, kcal:Math.round(est.total * (s ? s.f : 1)), size:s };
+}
+function coffeeWhyText(x){
+  var r = coffeeKcalOf(x);
+  if(!r) return '';
+  var sz = r.size ? coffeeSizeText(r.size.v) : '사이즈 미선택';
+  return String(x.menu||'').trim() + ' ' + fmtKcal(r.base) + 'kcal · ' + sz + ' → ' + fmtKcal(r.kcal) + 'kcal';
+}
+/* 메뉴나 사이즈가 바뀌면 칼로리를 다시 계산해요. 직접 고친 칸(kcalAuto=false)은 그대로 둬요. */
+function autoKcalCoffee(date, i){
+  var o = getLog(date, true) || {};
+  var base = 'coffee.' + i;
+  if(readPath(o, base + '.kcalAuto') === false) return false;
+  var r = coffeeKcalOf(coffeeItem(o, i));
+  var cur = readPath(o, base + '.kcal');
+  if(!r){
+    if(String(cur == null ? '' : cur).trim()) setLogField(date, base + '.kcal', '');
+    return true;
+  }
+  if(String(cur == null ? '' : cur) !== String(r.kcal)) setLogField(date, base + '.kcal', String(r.kcal));
+  if(readPath(o, base + '.kcalAuto') !== true) setLogField(date, base + '.kcalAuto', true);
+  return true;
+}
+function coffeeRowText(x){
+  x = x || {};
+  var bits = [];
+  var c = coffeeCafeText(x); if(c) bits.push(c);
+  if(String(x.size||'').trim()) bits.push(String(x.size));
+  var m = String(x.menu||'').trim(); if(m) bits.push(m);
+  var v = parseKcalVal(x.kcal); if(v != null) bits.push(fmtKcal(v) + 'kcal');
+  return bits.join(' · ');
+}
+function coffeeBoxSummary(date){
+  var list = coffeeList(getLog(date) || {}).filter(coffeeFilled);
+  var total = 0, any = false;
+  list.forEach(function(x){
+    var v = parseKcalVal(x.kcal);
+    if(v == null && String(x.menu||'').trim()){ var r = coffeeKcalOf(x); v = r ? r.kcal : null; }
+    if(v != null){ total += v; any = true; }
+  });
+  return { n:list.length, kcal:(any ? total : null), text:(list.length ? list.length + '잔' + (any ? ' · ' + fmtKcal(total) + 'kcal' : '') : '0잔') };
 }
 
 function allLogDates(){
@@ -1550,6 +1702,16 @@ var KCAL_DB = [
   ['카푸치노', 120, 250, '컵'],
   ['믹스커피', 60, 100, '컵'],
   ['매머드커피', 15, 500, '컵'],
+  ['바닐라라떼|바닐라 라떼|아이스 바닐라라떼|아이스바닐라라떼', 250, 355, '컵'],
+  ['돌체라떼|돌체 라떼|아이스 돌체라떼', 230, 355, '컵'],
+  ['카라멜마키아토|카라멜 마키아토', 250, 355, '컵'],
+  ['콜드브루|콜드 브루', 10, 355, '컵'],
+  ['흑당라떼|흑당 라떼', 280, 355, '컵'],
+  ['초코라떼|초코 라떼|핫초코', 300, 355, '컵'],
+  ['녹차라떼|녹차 라떼', 250, 355, '컵'],
+  ['아인슈페너', 260, 355, '컵'],
+  ['디카페인 아메리카노|디카페인아메리카노', 10, 355, '컵'],
+  ['아이스 카페라떼|아이스카페라떼', 130, 355, '컵'],
   ['커피', 10, 200, '컵'],
   ['두유', 120, 190, '개'],
   ['우유', 130, 200, '컵'],
@@ -1803,7 +1965,7 @@ function latestBmr(date){
 }
 function kcalTotals(date){
   var o = getLog(date) || {};
-  var parts = { m:null, l:null, e:null, s:null };
+  var parts = { m:null, l:null, e:null, s:null, c:null };
   var total = 0, any = false, missing = 0;
   ['m','l','e'].forEach(function(slot){
     var s = (o[slot] && typeof o[slot] === 'object') ? o[slot] : {};
@@ -1826,6 +1988,15 @@ function kcalTotals(date){
     else if(String(x.item || '').trim()) missing++;
   });
   if(snAny){ parts.s = sn; total += sn; any = true; }
+  /* ☕ 커피 — 메뉴 사전 값 × 사이즈로 계산한 칼로리도 하루 총합에 넣어요 */
+  var cf = 0, cfAny = false;
+  coffeeList(o).filter(coffeeFilled).forEach(function(x){
+    var v = parseKcalVal(x.kcal);
+    if(v == null && String(x.menu || '').trim()){ var cr = coffeeKcalOf(x); v = cr ? cr.kcal : null; }
+    if(v != null){ cf += v; cfAny = true; }
+    else if(String(x.menu || '').trim()) missing++;
+  });
+  if(cfAny){ parts.c = cf; total += cf; any = true; }
   return { parts:parts, total:(any ? Math.round(total) : null), missing:missing, bmr:latestBmr(date) };
 }
 function kcalPartHTML(label, v){
@@ -1840,7 +2011,7 @@ function kcalCardHTML(date, mode){
   h += '<a class="kcalgo" href="prompt:컨디션 케어 앱에 적은 식단 칼로리 정밀하게 계산해서 채워 줘">🤖 정밀 계산</a></div>';
   if(total == null){
     h += '<p class="kbig dim"><b>—</b><span>kcal</span></p>';
-    h += '<p class="knote">아침·점심·저녁·간식에 먹은 것을 적으면 하루 총합이 여기에 바로 나와요.</p>';
+    h += '<p class="knote">아침·점심·저녁·간식·커피에 먹은 것을 적으면 하루 총합이 여기에 바로 나와요.</p>';
   } else {
     var over = !!(bmr && total > bmr.bmr);
     h += '<div class="kcalmain"><p class="kbig"><b>' + fmtKcal(total) + '</b><span>kcal</span></p>';
@@ -1857,6 +2028,7 @@ function kcalCardHTML(date, mode){
     h += kcalPartHTML('☀️ 점심', t.parts.l);
     h += kcalPartHTML('🌙 저녁', t.parts.e);
     h += kcalPartHTML('🍪 간식', t.parts.s);
+    h += kcalPartHTML('☕ 커피', t.parts.c);
     h += '</div>';
     if(t.missing) h += '<p class="knote">칼로리가 비어 있는 기록이 ' + t.missing + '개 있어요 · 음식명을 고치면 자동으로 다시 채워져요</p>';
   }
@@ -1871,6 +2043,13 @@ function paintKcalCard(date){
 }
 
 /* ---------- 끼니 칼로리 입력 칸 + 자동 채우기 ---------- */
+/* 칼로리 칸 하나가 어느 글(음식명·커피 메뉴)을 보고 계산하는지 */
+function kcalSrcOf(key){
+  var k = String(key || '');
+  if(k.indexOf('coffee.') === 0) return k + '.menu';
+  if(k.indexOf('snacks.') === 0) return k + '.item';
+  return k + '.meal';
+}
 function kcalTargetOf(path){
   var seg = String(path || '').split('.');
   if(seg.length === 2 && /^[mle]$/.test(seg[0]) && seg[1] === 'meal') return { src:path, kcal:seg[0] + '.kcal', flag:seg[0] + '.kcalAuto', key:seg[0] };
@@ -1881,6 +2060,7 @@ function kcalFlagOf(path){
   var seg = String(path || '').split('.');
   if(seg.length === 2 && /^[mle]$/.test(seg[0]) && seg[1] === 'kcal') return seg[0] + '.kcalAuto';
   if(seg.length === 3 && seg[0] === 'snacks' && seg[2] === 'kcal') return 'snacks.' + seg[1] + '.kcalAuto';
+  if(seg.length === 3 && seg[0] === 'coffee' && seg[2] === 'kcal') return 'coffee.' + seg[1] + '.kcalAuto';
   return null;
 }
 function autoKcalFor(date, path){
@@ -1902,7 +2082,7 @@ function autoKcalFor(date, path){
 }
 function kcalBoxHTML(date, key){
   var o = getLog(date) || {};
-  var srcPath = (key.indexOf('snacks.') === 0) ? key + '.item' : key + '.meal';
+  var srcPath = kcalSrcOf(key);
   var text = String(readPath(o, srcPath) || '');
   var val = readPath(o, key + '.kcal');
   var auto = readPath(o, key + '.kcalAuto') !== false;
@@ -1914,9 +2094,10 @@ function kcalBoxHTML(date, key){
   else if(has){ badge = '직접 입력'; }
   var why = '';
   if(has && auto && est.total != null) why = kcalWhyText(est);
+  if(key.indexOf('coffee.') === 0 && has && auto) why = coffeeWhyText(readPath(o, key) || {}) || '';
   var unk = (has && est.unknown.length) ? ('확인 필요: ' + est.unknown.join(', ')) : '';
   var h = '<div class="kcalbox" data-kcalbox="' + esc(key) + '" data-date="' + esc(date) + '">';
-  h += '<div class="field"><span class="fl">칼로리 <i>음식명을 적으면 자동으로 채워요</i></span>';
+  h += '<div class="field"><span class="fl">칼로리 <i>' + (key.indexOf('coffee.') === 0 ? '메뉴·사이즈로 자동으로 계산해요' : '음식명을 적으면 자동으로 채워요') + '</i></span>';
   h += '<div class="kcl"><span class="inwrap"><input class="input" type="text" inputmode="numeric" placeholder="예: 480" data-path="' + esc(key) + '.kcal" data-date="' + esc(date) + '" value="' + esc(val == null ? '' : val) + '"><span class="unit">kcal</span></span>';
   h += '<span class="' + bcls + '">' + badge + '</span></div>';
   h += '<p class="kcalwhy"' + (why ? '' : ' hidden') + '>' + esc(why) + '</p>';
@@ -1933,7 +2114,7 @@ function paintKcal(date){
     if(box.getAttribute('data-date') !== date) continue;
     var key = box.getAttribute('data-kcalbox');
     if(!key) continue;
-    var srcPath = (key.indexOf('snacks.') === 0) ? key + '.item' : key + '.meal';
+    var srcPath = kcalSrcOf(key);
     var text = String(readPath(o, srcPath) || '');
     var auto = readPath(o, key + '.kcalAuto') !== false;
     var est = estimateKcal(text);
@@ -1952,6 +2133,7 @@ function paintKcal(date){
     }
     var highs = box.querySelectorAll('.kcalwhy');
     var why = (has && auto && est.total != null) ? kcalWhyText(est) : '';
+    if(key.indexOf('coffee.') === 0 && has && auto) why = coffeeWhyText(readPath(o, key) || {}) || '';
     var unk = (has && est.unknown.length) ? ('확인 필요: ' + est.unknown.join(', ')) : '';
     if(highs.length){
       if(why){ highs[0].textContent = why; highs[0].hidden = false; } else { highs[0].textContent = ''; highs[0].hidden = true; }
@@ -1981,6 +2163,7 @@ var SLOTS = {
     { k:'item', label:'내용', type:'area', ph:'미니 트릭스 2개' },
     { k:'kcal', label:'칼로리(추정)', type:'text', ph:'100~110' }
   ]},
+  coffee: { title:'커피', icon:'☕', sub:'하루 여러 잔 · 마신 시간·카페·사이즈', fields:[] },
   l: { title:'점심', icon:'☀️', sub:'12:30 전후 · 식사·증상·영양제', fields:[
     { k:'time', label:'시간', type:'times', def:'11:30~12:00', full:true },
     { k:'meal', label:'점심 식사', type:'area', ph:'예: 도시락 밥 + 반찬', tags:['도시락','밥','국·찌개','반찬','샐러드','과일'] },
@@ -2056,7 +2239,7 @@ function parseRange(v){
   if(!a || !b) return null;
   return { a:a, b:b };
 }
-function tfInner(raw, rng){
+function tfInner(raw, rng, ph){
   raw = (raw==null ? '' : String(raw)).trim();
   var h = '<span class="tfi">🕘</span>';
   var t = rng ? parseRange(raw) : null;
@@ -2068,7 +2251,7 @@ function tfInner(raw, rng){
   } else if(raw){
     h += '<b class="tfv raw">'+esc(raw.slice(0,20))+'</b>';
   } else {
-    h += '<b class="tfv">'+(rng ? '시간대 고르기' : '시간 고르기')+'</b>';
+    h += '<b class="tfv">'+(rng ? '시간대 고르기' : (ph || '시간 고르기'))+'</b>';
   }
   h += raw ? '<span class="tfh">바꾸기</span>' : '<span class="tfh go">›</span>';
   return h;
@@ -2078,8 +2261,8 @@ function tfBtnHTML(o){
   return '<button type="button" class="tf'+(raw?'':' empty')+'"'
     + ' data-action="time" data-path="'+esc(o.path||'')+'" data-date="'+esc(o.date||'')+'"'
     + ' data-out="'+esc(o.out||'')+'" data-range="'+(o.range?'1':'0')+'"'
-    + ' data-def="'+esc(o.def||'')+'" data-quick="'+esc(o.quick||'')+'"'
-    + ' aria-haspopup="dialog" aria-label="'+esc(o.label||'시간')+' 고르기">'+tfInner(raw, !!o.range)+'</button>';
+    + ' data-def="'+esc(o.def||'')+'" data-quick="'+esc(o.quick||'')+'" data-ph="'+esc(o.ph||'')+'"'
+    + ' aria-haspopup="dialog" aria-label="'+esc(o.label||'시간')+' 고르기">'+tfInner(raw, !!o.range, o.ph)+'</button>';
 }
 function rateHTML(date, slot, max, value){
   var html = '<div class="seg rate rategroup" data-date="'+date+'" data-slot="'+slot+'">';
@@ -2129,6 +2312,8 @@ function harvestMealField(el){
 function fieldHTML(date, slot, f, data, compact){
   if(compact && f.full) return '';
   var v = data ? data[f.k] : undefined;
+  /* 커피는 '☕ 커피' 카드에서 따로 기록해요. 예전에 점심 카드에 적어 둔 값만 그대로 보여 줘요. */
+  if(slot === 'l' && f.k === 'coffee' && !String(v == null ? '' : v).trim()) return '';
   var path = slot+'.'+f.k;
   if(f.type==='num' || f.type==='text'){
     var attrs = 'class="input" type="'+(f.type==='num'?'number':'text')+'"';
@@ -2218,6 +2403,17 @@ function slotSummaryLine(slot, date){
       if(label) mtxt += ' · '+(label.length > 16 ? label.slice(0,16)+'…' : label);
     }
     return { text: mtxt, done: mlist.length>0, count: mlist.length };
+  }
+  if(slot==='coffee'){
+    var cbox = coffeeBoxSummary(date);
+    var clist = coffeeList(o).filter(coffeeFilled);
+    var ctxt = cbox.text;
+    if(clist.length){
+      var cfx = clist[0];
+      var cnm = String(cfx.menu || '').trim() || coffeeCafeText(cfx);
+      if(cnm) ctxt += ' · '+(cnm.length > 16 ? cnm.slice(0,16)+'…' : cnm);
+    }
+    return { text: ctxt, done: clist.length>0, count: clist.length };
   }
   var s = (o[slot] && typeof o[slot]==='object') ? o[slot] : {};
   var bits = [];
@@ -2716,8 +2912,8 @@ function renderDash(){
      점심에는 아침 감마리놀렌산을 놓쳤으면 같이 이월해서 보여 줘요. */
   html += '<div class="vitnow'+(vdone?' done':'')+'" id="dashVit">'+dashVitHTML(today)+'</div>';
   html += '<div class="qlist">';
-  /* 아침 · 점심 · 저녁 · 간식 · 상비약 순서 */
-  ['m','l','e','s','med'].forEach(function(slot){
+  /* 아침 · 점심 · 저녁 · 간식 · 커피 · 상비약 순서 */
+  ['m','l','e','s','coffee','med'].forEach(function(slot){
     var def = SLOTS[slot];
     var sum = slotSummary(today, slot);
     html += '<div class="qrow" data-slot="'+slot+'">';
@@ -3903,9 +4099,11 @@ function renderLog(){
 
   html += '<div class="sumstrip">';
   var sleepSum = sleepSummary(viewDate);
+  var cfCups = coffeeList(o).filter(coffeeFilled).length;
+  var cfTxt = (cfCups ? cfCups + '잔' : '') + (sum.coffee ? (cfCups ? ' · ' : '') + sum.coffee : '');
   html += '<div class="sumi"><div class="k">체중</div><div class="v'+(sum.weight?'':' dim')+'">'+(sum.weight? n1(sum.weight)+'kg':'—')+'</div></div>';
   html += '<div class="sumi"><div class="k">수면</div><div class="v'+(sleepSum.text?'':' dim')+'" id="sumSleep">'+(sleepSum.text||'—')+'</div></div>';
-  html += '<div class="sumi"><div class="k">커피 마감</div><div class="v'+(sum.coffee==='지킴'?' ok':(sum.coffee==='넘김'?' no':' dim'))+'">'+(sum.coffee||'—')+'</div></div>';
+  html += '<div class="sumi"><div class="k">☕ 커피</div><div class="v' + ((cfCups || sum.coffee) ? (sum.coffee === '넘김' ? ' no' : (sum.coffee === '지킴' ? ' ok' : '')) : ' dim') + '" id="sumCoffee">' + (cfTxt || '—') + '</div></div>';
   html += '<div class="sumi sumvit"><div class="sumvit-h"><span class="k">💊 영양제</span><span class="n">기본 아침 감마 · 점심 비B·비C · 저녁 감마</span></div>';
   ['m','l','e'].forEach(function(slot){
     var sd = vitSlotData(viewDate, slot);
@@ -3927,8 +4125,8 @@ function renderLog(){
   html += '<div class="log-main">';
   /* 수면 카드는 아침 위에 따로 — 밤잠 + 낮잠 여러 개 */
   html += sleepCardHTML(viewDate);
-  /* 아침 · 점심 · 저녁 · 간식 · 상비약 순서 */
-  ['m','l','e','s','med'].forEach(function(slot){ html += slotSection(slot, viewDate, o[slot]); });
+  /* 아침 · 점심 · 저녁 · 간식 · 커피 · 상비약 순서 */
+  ['m','l','e','s','coffee','med'].forEach(function(slot){ html += slotSection(slot, viewDate, o[slot]); });
   html += '</div>';
   html += '<div class="log-side">';
   html += '<div class="card daynotecard"><div class="card-h"><div><p class="card-t">하루 메모</p><p class="card-sub">적으면 아래 하루 기록에 바로 쌓여요</p></div></div>';
@@ -4090,7 +4288,7 @@ function sumStrip(date, o){
   };
 }
 /* ================= log · 아코디언 ================= */
-var logOpen = { sleep:false, m:false, s:false, l:false, e:false, med:false };
+var logOpen = { sleep:false, m:false, s:false, coffee:false, l:false, e:false, med:false };
 
 function accHeadHTML(slot, date){
   var def = SLOTS[slot];
@@ -4110,6 +4308,8 @@ function slotSection(slot, date, data){
   html += '<div class="acc-b" style="max-height:'+(open?'none':'0')+'"><div class="acc-in">';
   if(slot==='s'){
     html += snackSectionHTML(date);
+  } else if(slot==='coffee'){
+    html += coffeeSectionHTML(date);
   } else if(slot==='med'){
     html += medSectionHTML(date);
   } else {
@@ -4193,6 +4393,137 @@ function renderMedBox(date){
   var card = box.closest('.acc');
   var body = card ? $('.acc-b', card) : null;
   if(card && card.classList.contains('open') && body) body.style.maxHeight = 'none';
+}
+
+/* ================= ☕ 커피 여러 잔 ================= */
+function coffeeCafeHTML(date, i, x){
+  var cur = String((x && x.cafe) || '');
+  var h = '<div class="cafewrap"><select class="cafesel' + (cur ? '' : ' empty') + '" data-coffeecafe="1" data-path="coffee.' + i + '.cafe" data-date="' + esc(date) + '" aria-label="' + (i+1) + '번째 커피 카페">';
+  h += '<option value=""' + (cur ? '' : ' selected') + '>카페 선택</option>';
+  CAFE_OPTIONS.forEach(function(c){
+    h += '<option value="' + esc(c) + '"' + (cur === c ? ' selected' : '') + '>' + esc(c) + '</option>';
+  });
+  h += '</select></div>';
+  var custom = (cur === '그 외');
+  h += '<input class="input" type="text" placeholder="커피집 이름" data-coffeename="1" data-path="coffee.' + i + '.cafeName" data-date="' + esc(date) + '" value="' + esc((x && x.cafeName) || '') + '"' + (custom ? '' : ' hidden') + ' aria-label="' + (i+1) + '번째 커피집 이름">';
+  return h;
+}
+function coffeeSizeHTML(date, i, x){
+  var cur = String((x && x.size) || '');
+  var h = '<div class="sizeseg seggroup" data-date="' + esc(date) + '" data-i="' + i + '">';
+  COFFEE_SIZES.forEach(function(s){
+    var on = (cur === s.v);
+    h += '<button type="button" class="seg-btn' + (on ? ' on' : '') + '" data-action="coffee-size" data-date="' + esc(date) + '" data-i="' + i + '" data-val="' + esc(s.v) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(s.v) + '<span class="szh">' + esc(s.h) + '</span></button>';
+  });
+  return h + '</div>';
+}
+function coffeeMenuHTML(date, i, x){
+  var cur = String((x && x.menu) || '').trim();
+  var h = '<div class="medchips coffeechips">';
+  COFFEE_MENUS.forEach(function(m){
+    h += '<button type="button" class="medchip' + (cur === m ? ' on' : '') + '" data-action="coffee-menu" data-date="' + esc(date) + '" data-i="' + i + '" data-menu="' + esc(m) + '">' + esc(m) + '</button>';
+  });
+  return h + '</div>';
+}
+function coffeeItemsHTML(date, list){
+  list = list || [];
+  if(!list.length) return '<p class="hint">아직 커피 기록이 없어요. 아래 <b>＋ 커피</b>로 마신 잔을 하나씩 남겨 보세요.</p>';
+  var h = '';
+  list.forEach(function(x, i){
+    h += '<div class="snackitem coffeeitem" data-i="' + i + '">';
+    h += '<div class="snacktop"><span class="snackno">' + (i+1) + '</span>';
+    h += '<span class="coffeetop-t">' + esc(coffeeRowText(x) || '카페·사이즈·메뉴를 골라 주세요') + '</span>';
+    h += '<button type="button" class="snackdel" data-action="coffee-del" data-date="' + esc(date) + '" data-i="' + i + '" aria-label="' + (i+1) + '번째 커피 삭제">✕</button></div>';
+    h += '<div class="timerow">';
+    h += tfBtnHTML({ path:'coffee.' + i + '.start', date:date, value:(x.start||''), def:'08:00', quick:'07:00,08:00,09:00,13:00', ph:'시작', label:(i+1) + '번째 커피 시작 시간' });
+    h += '<span class="ttilde">~</span>';
+    h += tfBtnHTML({ path:'coffee.' + i + '.end', date:date, value:(x.end||''), def:'09:00', quick:'08:00,09:00,10:00,14:00', ph:'끝(선택)', label:(i+1) + '번째 커피 끝 시간' });
+    h += '</div>';
+    h += '<div class="caferow">' + coffeeCafeHTML(date, i, x) + '</div>';
+    h += coffeeSizeHTML(date, i, x);
+    h += coffeeMenuHTML(date, i, x);
+    h += '<input class="input" type="text" placeholder="메뉴 (빠른 태그를 누르거나 직접 입력)" data-path="coffee.' + i + '.menu" data-date="' + esc(date) + '" value="' + esc(x.menu || '') + '" aria-label="' + (i+1) + '번째 커피 메뉴">';
+    h += kcalBoxHTML(date, 'coffee.' + i);
+    h += '</div>';
+  });
+  return h;
+}
+function coffeeSectionHTML(date){
+  var list = coffeeList(getLog(date) || {});
+  var sum = coffeeBoxSummary(date);
+  return '<div id="coffeeBox">'
+    + '<div class="coffeetools"><span class="hint">마신 시간 · 카페 · 사이즈까지 남기면 칼로리가 저절로 계산돼요</span><span class="coffeecnt">' + sum.text + '</span></div>'
+    + '<div class="snacklist">' + coffeeItemsHTML(date, list) + '</div>'
+    + '<button type="button" class="addsnack" data-action="coffee-add" data-date="' + date + '">＋ 커피 추가</button>'
+    + '</div>';
+}
+function renderCoffeeBox(date){
+  var box = $('#coffeeBox');
+  if(!box) return;
+  var card = box.closest('.acc');
+  var open = card ? card.classList.contains('open') : false;
+  box.outerHTML = coffeeSectionHTML(date);
+  var nb = $('#coffeeBox');
+  var nc = nb ? nb.closest('.acc') : null;
+  if(nc && open){
+    nc.classList.add('open');
+    var body = $('.acc-b', nc);
+    if(body) body.style.maxHeight = 'none';
+    var head = $('.acc-head', nc);
+    if(head) head.setAttribute('aria-expanded', 'true');
+  }
+  try { paintKcal(date); } catch(e) {}
+  refreshAccHeads();
+  refreshSumCoffee(date);
+}
+function refreshCoffeeRow(date, i){
+  var card = document.querySelector('.coffeeitem[data-i="' + i + '"]');
+  if(!card) return;
+  var t = card.querySelector('.coffeetop-t');
+  if(t) t.textContent = coffeeRowText(coffeeItem(getLog(date) || {}, i)) || '카페·사이즈·메뉴를 골라 주세요';
+}
+function refreshCoffeeCount(date){
+  var box = $('#coffeeBox');
+  if(box){
+    var chip = box.querySelector('.coffeecnt');
+    if(chip) chip.textContent = coffeeBoxSummary(date).text;
+  }
+  refreshSumCoffee(date);
+}
+/* 하루 요약 줄의 ☕ 커피 칸 — 잔 수와 14시 마감을 함께 보여 줘요 */
+function refreshSumCoffee(date){
+  var el = document.getElementById('sumCoffee');
+  if(!el) return;
+  var o = getLog(date) || {};
+  var l = (o.l && typeof o.l === 'object') ? o.l : {};
+  var rule = l.coffeeBy14 || '';
+  if(rule === '미확인') rule = '';
+  var n = coffeeList(o).filter(coffeeFilled).length;
+  var txt = (n ? n + '잔' : '') + (rule ? (n ? ' · ' : '') + rule : '');
+  el.textContent = txt || '—';
+  el.className = 'v' + ((n || rule) ? (rule === '넘김' ? ' no' : (rule === '지킴' ? ' ok' : '')) : ' dim');
+}
+function coffeeCafeChanged(sel){
+  if(!sel) return;
+  var date = sel.dataset.date || '', path = sel.dataset.path || '';
+  var i = Number(String(path).split('.')[1]);
+  if(!date || !isFinite(i)) return;
+  setLogField(date, path, sel.value);
+  var card = sel.closest('.coffeeitem');
+  var inp = card ? card.querySelector('[data-coffeename]') : null;
+  var custom = (sel.value === '그 외');
+  if(inp){
+    inp.hidden = !custom;
+    if(!custom && String(inp.value || '').trim()){
+      inp.value = '';
+      setLogField(date, 'coffee.' + i + '.cafeName', '');
+    }
+    if(custom) setTimeout(function(){ try{ inp.focus(); }catch(ex){} }, 40);
+  }
+  sel.classList.toggle('empty', !sel.value);
+  flushDate(date);
+  refreshCoffeeRow(date, i);
+  refreshAccHeads();
 }
 function refreshAccHeads(){
   $$('.acc[data-slot]').forEach(function(card){
@@ -4354,6 +4685,7 @@ function openTimeSheet(el){
     range: el.dataset.range === '1',
     def: el.dataset.def || '',
     quick: el.dataset.quick || '',
+    ph: el.dataset.ph || '',
     el: el
   };
   tpCfg = cfg;
@@ -4459,7 +4791,7 @@ function tfApply(cfg, val){
   }
   if(cfg.el && cfg.el.parentNode){
     cfg.el.classList.toggle('empty', !val);
-    cfg.el.innerHTML = tfInner(val, cfg.range);
+    cfg.el.innerHTML = tfInner(val, cfg.range, cfg.ph);
   }
   if(cfg.path && cfg.date && cfg.path.indexOf('sleep.') === 0){
     syncSleepHours(cfg.date, cfg.path);
@@ -4639,9 +4971,10 @@ document.addEventListener('click', function(e){
   }
 
   if(a==='open-slot'){
-    if(el.dataset.slot === 's'){
+    var oslot = el.dataset.slot;
+    if(oslot === 's' || oslot === 'coffee'){
       viewDate = el.dataset.date || todayYmd();
-      logOpen.s = true;
+      logOpen[oslot] = true;
       goTab('log');
       return;
     }
@@ -4733,6 +5066,67 @@ document.addEventListener('click', function(e){
       renderMedBox(mkd);
       refreshAccHeads();
     }
+    return;
+  }
+
+  /* ---------- ☕ 커피 추가 · 삭제 · 사이즈 · 메뉴 ---------- */
+  if(a==='coffee-add'){
+    var cad = el.dataset.date || viewDate;
+    var cal = coffeeList(getLog(cad, true)).slice();
+    cal.push(coffeeBlank());
+    saveCoffee(cad, cal);
+    flushDate(cad);
+    renderCoffeeBox(cad);
+    return;
+  }
+  if(a==='coffee-del'){
+    var cdd = el.dataset.date || viewDate, cdi = Number(el.dataset.i);
+    if(el.dataset.arm !== '1'){
+      el.dataset.arm = '1';
+      el.textContent = '삭제?';
+      return;
+    }
+    var cdl = coffeeList(getLog(cdd) || {}).slice();
+    if(isFinite(cdi)) cdl.splice(cdi, 1);
+    saveCoffee(cdd, cdl);
+    flushDate(cdd);
+    renderCoffeeBox(cdd);
+    toast('커피 기록을 삭제했어요');
+    return;
+  }
+  if(a==='coffee-size'){
+    var csd = el.dataset.date || viewDate, csi = Number(el.dataset.i), csv = el.dataset.val || '';
+    var csl = coffeeList(getLog(csd, true));
+    if(!csl[csi]) return;
+    csl[csi].size = (String(csl[csi].size || '') === csv) ? '' : csv;
+    saveCoffee(csd, csl);
+    autoKcalCoffee(csd, csi);
+    flushDate(csd);
+    var sgrp = el.closest('.sizeseg');
+    if(sgrp) sgrp.outerHTML = coffeeSizeHTML(csd, csi, { size:csl[csi].size });
+    refreshCoffeeRow(csd, csi);
+    refreshCoffeeCount(csd);
+    try { paintKcal(csd); } catch(ex) {}
+    refreshAccHeads();
+    return;
+  }
+  if(a==='coffee-menu'){
+    var cmd = el.dataset.date || viewDate, cmi = Number(el.dataset.i), cmv = el.dataset.menu || '';
+    var cml = coffeeList(getLog(cmd, true));
+    if(!cml[cmi]) return;
+    cml[cmi].menu = (String(cml[cmi].menu || '').trim() === cmv) ? '' : cmv;
+    cml[cmi].kcalAuto = true;          /* 태그를 고르면 칼로리를 다시 자동으로 계산해요 */
+    saveCoffee(cmd, cml);
+    autoKcalCoffee(cmd, cmi);
+    flushDate(cmd);
+    var mgrp = el.closest('.coffeechips');
+    if(mgrp) mgrp.outerHTML = coffeeMenuHTML(cmd, cmi, { menu:cml[cmi].menu });
+    var mIn = document.querySelector('input[data-path="coffee.' + cmi + '.menu"][data-date="' + cmd + '"]');
+    if(mIn) mIn.value = cml[cmi].menu;
+    refreshCoffeeRow(cmd, cmi);
+    refreshCoffeeCount(cmd);
+    try { paintKcal(cmd); } catch(ex) {}
+    refreshAccHeads();
     return;
   }
 
@@ -5126,11 +5520,34 @@ document.addEventListener('input', function(e){
     var kcalFlag = kcalFlagOf(path);
     if(kcalFlag){
       setLogField(date, kcalFlag, String(el.value == null ? '' : el.value).trim() ? false : true);
+      /* 커피 칼로리 칸을 비우면 다시 자동 계산으로 돌아가요 */
+      if(/^coffee\.\d+\.kcal$/.test(path) && !String(el.value == null ? '' : el.value).trim()){
+        var cAi = Number(path.split('.')[1]);
+        autoKcalCoffee(date, cAi);
+        var cAin = document.querySelector('input[data-path="coffee.' + cAi + '.kcal"][data-date="' + date + '"]');
+        var cAv = readPath(getLog(date) || {}, 'coffee.' + cAi + '.kcal');
+        /* 비운 칸은 지금 계산한 값으로 바로 채워 줘요 (change 때 빈 값이 되살아나지 않게) */
+        if(cAin) cAin.value = (cAv == null ? '' : String(cAv));
+      }
       try { paintKcal(date); } catch(e) {}
       refreshAccHeads();
       if(path === 'note') scheduleDiaryRefresh();
       return;
     }
+    if(/^coffee\.\d+\.menu$/.test(path)){
+      var cmi2 = Number(path.split('.')[1]);
+      autoKcalCoffee(date, cmi2);
+      var ckIn = document.querySelector('input[data-path="coffee.' + cmi2 + '.kcal"][data-date="' + date + '"]');
+      var ckV = readPath(getLog(date) || {}, 'coffee.' + cmi2 + '.kcal');
+      if(ckIn && document.activeElement !== ckIn) ckIn.value = (ckV == null ? '' : String(ckV));
+      try { paintKcal(date); } catch(e) {}
+      refreshCoffeeRow(date, cmi2);
+      refreshCoffeeCount(date);
+      refreshAccHeads();
+      return;
+    }
+    if(/^coffee\./.test(path)){ refreshCoffeeRow(date, Number(path.split('.')[1])); }
+    refreshAccHeads();
     var kcalT = kcalTargetOf(path);
     if(kcalT){
       autoKcalFor(date, path);
@@ -5154,6 +5571,8 @@ function scheduleDiaryRefresh(){
 }
 document.addEventListener('change', function(e){
   if(e.target && e.target.id === 'ibPhoto'){ handleInbodyPhoto(e.target); return; }
+  var csel = (e.target && e.target.closest) ? e.target.closest('select[data-coffeecafe]') : null;
+  if(csel){ coffeeCafeChanged(csel); return; }
   var pel = e.target.closest('[data-path]');
   if(pel){ commitPathInput(pel); harvestMealField(pel); return; }
   var el = e.target.closest('[data-setting]');
