@@ -2147,10 +2147,7 @@ function paintKcal(date){
 
 /* ================= slot definitions ================= */
 var SLOTS = {
-  m: { title:'아침', icon:'🌅', sub:'08:00 전후 · 공복 체중·위장', fields:[
-    { k:'weight', label:'공복 체중', type:'num', unit:'kg', step:'0.1', ph:'예: 65.0' },
-    { k:'scale', label:'체중계', type:'seg', options:['인바디','온베라','오아'] },
-    { k:'weightNote', label:'체중 메모', type:'text', ph:'대변 후 공복 측정' },
+  m: { title:'아침', icon:'🌅', sub:'08:00 전후 · 아침 식사·위장', fields:[
     { k:'meal', label:'아침 식사', type:'area', ph:'예: 밥 반 공기 + 달걀', tags:['밥','국·찌개','달걀','반찬','우유','과일'] },
     { k:'kcal', label:'칼로리', type:'kcal' },
     { k:'symptoms', label:'증상 강도', type:'syms' },
