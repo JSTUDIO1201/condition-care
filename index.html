@@ -3259,7 +3259,8 @@ function sleepChartCardHTML(){
   });
   html += '</div></div>';
   html += '<div class="chart" id="sleepChartBox"><svg id="sleepChartSvg" role="img" aria-label="수면 시간 그래프"></svg><div class="tip" id="sleepChartTip" hidden></div></div>';
-  html += '<p class="chart-note">밤잠과 낮잠을 합한 하루 수면 시간이에요. 점선은 7시간 기준선이에요.<br>점을 누르면 날짜별 수면 시간을 볼 수 있어요.</p>';
+  html += '<div class="chart-legend"><span class="lg"><span class="dot" style="background:var(--sleep)"></span>밤잠</span><span class="lg"><span class="dot" style="background:var(--warm)"></span>낮잠</span><span class="lg" style="margin-left:auto">점선 7시간</span></div>';
+  html += '<p class="chart-note">낮잠이 있는 날은 비율만큼 위에 주황색으로 쌓여요.<br>막대를 누르면 밤잠·낮잠 시간을 볼 수 있어요.</p>';
   html += '</div>';
   return html;
 }
@@ -3316,8 +3317,14 @@ function drawSleepChart(){
   var times = pts.map(function(p){ return parseYmd(p.date).getTime(); });
   var x0 = times[0], x1 = times[times.length - 1];
   if(x1 === x0){ x0 -= 86400000; x1 += 86400000; }
-  function sx(t){ return PL + (t - x0) / (x1 - x0) * iw; }
+  var bw = Math.min(22, Math.max(6, Math.floor((iw / Math.max(pts.length, 4)) * 0.56)));
+  var padX = bw / 2 + 4;
+  function sx(i){
+    if(pts.length === 1) return PL + iw / 2;
+    return PL + padX + (i / (pts.length - 1)) * Math.max(1, iw - padX * 2);
+  }
   function sy(v){ return PT + (hi - v) / (hi - lo) * ih; }
+  var baseY = sy(lo);
 
   for(var val=tickLo; val<=tickHi+0.001; val+=step){
     var y = sy(val);
@@ -3330,22 +3337,31 @@ function drawSleepChart(){
     g += '<text x="'+(W-PR)+'" y="'+(y7-5).toFixed(1)+'" text-anchor="end" font-size="9" font-weight="800" fill="var(--sleep-ink)">7시간</text>';
   }
 
-  var coords = pts.map(function(p){ return { x:sx(parseYmd(p.date).getTime()), y:sy(p.h), p:p }; });
-  var dense = pts.length > 20;
-  if(coords.length > 1){
-    var lineD = coords.map(function(c,i){ return (i?'L':'M')+c.x.toFixed(1)+' '+c.y.toFixed(1); }).join(' ');
-    var areaD = lineD + ' L'+coords[coords.length-1].x.toFixed(1)+' '+(H-PB)+' L'+coords[0].x.toFixed(1)+' '+(H-PB)+' Z';
-    g += '<defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--sleep)" stop-opacity=".26"/><stop offset="100%" stop-color="var(--sleep)" stop-opacity="0"/></linearGradient></defs>';
-    g += '<path d="'+areaD+'" fill="url(#sg)"/>';
-    g += '<path d="'+lineD+'" fill="none" stroke="var(--sleep)" stroke-width="'+(dense?2:2.4)+'" stroke-linejoin="round" stroke-linecap="round"/>';
-  }
+  var coords = pts.map(function(p, i){ return { x:sx(i), y:sy(p.h), p:p }; });
   coords.forEach(function(c,i){
     var isLast = i === coords.length - 1;
-    var r = isLast ? 5 : (dense ? 2.6 : 3.6);
-    if(isLast) g += '<circle cx="'+c.x.toFixed(1)+'" cy="'+c.y.toFixed(1)+'" r="9" fill="var(--sleep)" opacity=".15"/>';
-    g += '<circle cx="'+c.x.toFixed(1)+'" cy="'+c.y.toFixed(1)+'" r="'+r+'" fill="'+(isLast?'var(--sleep)':'var(--card)')+'" stroke="var(--sleep)" stroke-width="'+(dense&&!isLast?1.6:2)+'" data-action="spoint" data-i="'+i+'" data-px="'+c.x.toFixed(1)+'" data-py="'+c.y.toFixed(1)+'" tabindex="0" role="button" aria-label="'+fmtKo(c.p.date)+' '+c.p.h.toFixed(1)+'시간"/>';
-    if(isLast) g += '<text x="'+Math.min(Math.max(c.x, PL+16), W-PR-16).toFixed(1)+'" y="'+(c.y-13).toFixed(1)+'" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--sleep-ink)">'+c.p.h.toFixed(1)+'h</text>';
-    else if(pts.length <= 7) g += '<text x="'+Math.min(Math.max(c.x, PL+16), W-PR-16).toFixed(1)+'" y="'+Math.max(PT+9, c.y-10).toFixed(1)+'" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--sub)">'+c.p.h.toFixed(1)+'</text>';
+    var bx = (c.x - bw/2).toFixed(1);
+    var nightH = Math.max(0, baseY - sy(lo + c.p.night));
+    var totalH = Math.max(0, baseY - c.y);
+    var napH = Math.max(0, totalH - nightH);
+    var topY = c.y;
+    var r = Math.min(4, bw / 2);
+
+    if(nightH > 0){
+      var ny = baseY - nightH;
+      if(napH > 0.5){
+        g += '<rect x="'+bx+'" y="'+ny.toFixed(1)+'" width="'+bw+'" height="'+nightH.toFixed(1)+'" rx="2" fill="var(--sleep)" opacity="'+(isLast?'1':'.82')+'"/>';
+      } else {
+        g += '<rect x="'+bx+'" y="'+ny.toFixed(1)+'" width="'+bw+'" height="'+nightH.toFixed(1)+'" rx="'+r+'" fill="var(--sleep)" opacity="'+(isLast?'1':'.82')+'"/>';
+      }
+    }
+    if(napH > 0.5){
+      g += '<rect x="'+bx+'" y="'+topY.toFixed(1)+'" width="'+bw+'" height="'+napH.toFixed(1)+'" rx="'+r+'" fill="var(--warm)" opacity="'+(isLast?'1':'.88')+'"/>';
+    }
+    g += '<rect x="'+(c.x - Math.max(bw/2, 10)).toFixed(1)+'" y="'+PT+'" width="'+Math.max(bw, 20)+'" height="'+(baseY - PT)+'" fill="transparent" data-action="spoint" data-i="'+i+'" data-px="'+c.x.toFixed(1)+'" data-py="'+topY.toFixed(1)+'" tabindex="0" role="button" aria-label="'+fmtKo(c.p.date)+' '+c.p.h.toFixed(1)+'시간"/>';
+
+    if(isLast) g += '<text x="'+Math.min(Math.max(c.x, PL+16), W-PR-16).toFixed(1)+'" y="'+(topY-6).toFixed(1)+'" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--sleep-ink)">'+c.p.h.toFixed(1)+'h</text>';
+    else if(pts.length <= 7) g += '<text x="'+Math.min(Math.max(c.x, PL+16), W-PR-16).toFixed(1)+'" y="'+Math.max(PT+9, topY-5).toFixed(1)+'" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--sub)">'+c.p.h.toFixed(1)+'</text>';
   });
 
   var lastX = -999;
