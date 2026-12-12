@@ -396,6 +396,9 @@ input[type=date]{min-height:40px}
 .tag.recent:active{background:var(--accent);color:#fff}
 .tagbox{margin-top:3px}
 .tagh{font-size:9.5px;font-weight:800;color:var(--muted);letter-spacing:.02em;margin:0 0 4px}
+.fl-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.skip-btn{font-size:10.5px;font-weight:800;color:var(--sub);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 10px;line-height:1.35;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.skip-btn.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-ink)}
 .chips{display:flex;flex-wrap:wrap;gap:5px}
 .chip{
   display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;color:var(--sub);
@@ -819,7 +822,7 @@ function penLabel(v){
 }
 var SYM_LIST = ['속쓰림','더부룩함','얹힘','울렁거림','졸음','역류'];
 /* 주사 효과가 얼마나 남았는지 가늠하는 식욕 증상 — 기존 항목·저장 키는 그대로 두고 뒤에 붙여요 */
-var SYM_APPETITE = ['배고픔','배 안 고픔','식욕 올라옴','음식 생각','야식 당김'];
+var SYM_APPETITE = ['배고픔','배 안 고픔','식욕 올라옴','음식 생각','음식 생각 안 남','야식 당김'];
 var SYM_GROUPS = [
   { key:'body', label:'몸 상태', list:SYM_LIST },
   { key:'appetite', label:'식욕 · 주사 효과', list:SYM_APPETITE }
@@ -2132,6 +2135,13 @@ function fieldHTML(date, slot, f, data, compact){
       '<span class="inwrap"><input '+attrs+'>'+(f.unit?'<span class="unit">'+esc(f.unit)+'</span>':'')+'</span></label>';
   }
   if(f.type==='area'){
+    if(f.k==='meal'){
+      var skipped = /^(안\s*먹|안먹)$/.test(String(v==null?'':v).trim());
+      return '<div class="field"><div class="fl-row"><span class="fl">'+esc(f.label)+'</span>'+
+        '<button type="button" class="skip-btn'+(skipped?' on':'')+'" data-action="skipmeal" data-date="'+date+'" data-slot="'+slot+'" data-key="'+f.k+'">안 먹음</button></div>'+
+        '<textarea class="area" rows="2" placeholder="'+esc(f.ph||'')+'" data-path="'+path+'" data-date="'+date+'">'+esc(v==null?'':v)+'</textarea>'+
+        (f.tags?tagsHTML(date,slot,f.k,f.tags):'')+'</div>';
+    }
     return '<label class="field"><span class="fl">'+esc(f.label)+'</span>'+
       '<textarea class="area" rows="2" placeholder="'+esc(f.ph||'')+'" data-path="'+path+'" data-date="'+date+'">'+esc(v==null?'':v)+'</textarea>'+
       (f.tags?tagsHTML(date,slot,f.k,f.tags):'')+'</label>';
@@ -4575,19 +4585,39 @@ document.addEventListener('click', function(e){
     if(g4) g4.outerHTML = rateHTML(date4, slot4, 5, o4[slot4].fatigue);
     return;
   }
+  if(a==='skipmeal'){
+    var dateS = el.dataset.date, slotS = el.dataset.slot, keyS = el.dataset.key;
+    var fieldS = el.closest('.field');
+    var areaS = fieldS ? fieldS.querySelector('textarea') : null;
+    if(!areaS) return;
+    var isSkipped = /^(안\s*먹|안먹)$/.test(areaS.value.trim());
+    var nextVal = isSkipped ? '' : '안 먹음';
+    areaS.value = nextVal;
+    el.classList.toggle('on', !isSkipped);
+    setLogField(dateS, slotS+'.'+keyS, nextVal);
+    try{ autoKcalFor(dateS, slotS+'.'+keyS); paintKcal(dateS); }catch(ex){}
+    try{ refreshAccHeads(); }catch(ex){}
+    return;
+  }
   if(a==='tag'){
     var date5 = el.dataset.date, slot5 = el.dataset.slot, key5 = el.dataset.key, tag = el.dataset.tag;
-    var area = el.closest('.field').querySelector('textarea');
+    var field5 = el.closest('.field');
+    var area = field5 ? field5.querySelector('textarea') : null;
     if(!area) return;
     var curTxt = area.value.trim();
-    if(curTxt.split(/[,·+]/).map(function(x){ return x.trim(); }).indexOf(tag) >= 0){
+    if(/^(안\s*먹|안먹)$/.test(curTxt)) curTxt = '';
+    if(curTxt && curTxt.split(/[,·+]/).map(function(x){ return x.trim(); }).indexOf(tag) >= 0){
       toast('이미 넣었어요');
       return;
     }
     area.value = curTxt ? (curTxt + ' + ' + tag) : tag;
+    var sb5 = field5 ? field5.querySelector('.skip-btn') : null;
+    if(sb5) sb5.classList.remove('on');
     setLogField(date5, slot5+'.'+key5, area.value);
     pushRecentMeals([tag]);
     refreshTags();
+    try{ autoKcalFor(date5, slot5+'.'+key5); paintKcal(date5); }catch(ex){}
+    try{ refreshAccHeads(); }catch(ex){}
     return;
   }
 
@@ -4855,6 +4885,8 @@ document.addEventListener('input', function(e){
     if(el.type==='number'){ val = (el.value === '')? null : Number(el.value); }
     else { val = el.value; }
     setLogField(date, path, val);
+    var sbIn = el.closest('.field') && el.closest('.field').querySelector('.skip-btn');
+    if(sbIn) sbIn.classList.toggle('on', /^(안\s*먹|안먹)$/.test(String(val==null?'':val).trim()));
     var kcalFlag = kcalFlagOf(path);
     if(kcalFlag){
       setLogField(date, kcalFlag, String(el.value == null ? '' : el.value).trim() ? false : true);
