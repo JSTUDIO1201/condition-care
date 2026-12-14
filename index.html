@@ -1960,16 +1960,21 @@ function parseKcalVal(v){
   if(b != null && isFinite(b) && b > a) return Math.round((a + b) / 2);
   return Math.round(a);
 }
-/* 그날까지의 가장 최근 기초대사량 (그날 기록이 없으면 가장 최근 것) */
-function latestBmr(date){
-  var recs = allInbody(), pick = null, any = null;
+/* 기준선 기초대사량 — 그날까지 인바디 기록 중 기초대사량이 적힌 것들의 산술 평균(반올림 정수).
+   집에서 잰 체성분계처럼 한 기록만 유독 낮게 찍혀도 기준선이 훅 내려앉지 않게 평균으로 써요.
+   그날까지 기록이 하나도 없으면 예전처럼 가장 최근 기록의 값을 그대로 씁니다. */
+function bmrBaseline(date){
+  var recs = allInbody(), sum = 0, n = 0, last = null, any = null;
   for(var i=0; i<recs.length; i++){
     var r = recs[i], v = Number(r && r.bmr);
     if(!isFinite(v) || v <= 0) continue;
     any = { bmr:v, date:r.date };
-    if(!date || String(r.date) <= String(date)) pick = { bmr:v, date:r.date };
+    if(date && String(r.date) > String(date)) continue;
+    sum += v; n++;
+    last = { bmr:v, date:r.date };
   }
-  return pick || any;
+  if(!n) return any;
+  return { bmr:Math.round(sum / n), date:last && last.date, n:n };
 }
 function kcalTotals(date){
   var o = getLog(date) || {};
@@ -2005,7 +2010,7 @@ function kcalTotals(date){
     else if(String(x.menu || '').trim()) missing++;
   });
   if(cfAny){ parts.c = cf; total += cf; any = true; }
-  return { parts:parts, total:(any ? Math.round(total) : null), missing:missing, bmr:latestBmr(date) };
+  return { parts:parts, total:(any ? Math.round(total) : null), missing:missing, bmr:bmrBaseline(date) };
 }
 function kcalPartHTML(label, v){
   return '<div class="kp' + (v == null ? '' : ' on') + '"><span>' + esc(label) + '</span><b>' + (v == null ? '—' : fmtKcal(v)) + '</b></div>';
@@ -2026,7 +2031,7 @@ function kcalCardHTML(date, mode){
     if(bmr){
       var d = total - bmr.bmr;
       var pct = Math.min(100, Math.round(total / bmr.bmr * 100));
-      h += '<p class="kcmp">기초대사량 ' + fmtKcal(bmr.bmr) + ' kcal 대비 <span class="' + (d <= 0 ? 'under' : 'over') + '">' + (d <= 0 ? '-' : '+') + fmtKcal(Math.abs(d)) + ' kcal</span></p>';
+      h += '<p class="kcmp">기초대사량 평균 ' + fmtKcal(bmr.bmr) + ' kcal 대비 <span class="' + (d <= 0 ? 'under' : 'over') + '">' + (d <= 0 ? '-' : '+') + fmtKcal(Math.abs(d)) + ' kcal</span></p>';
       h += '<div class="kbar' + (over ? ' over' : '') + '"><i style="width:' + Math.max(2, pct) + '%"></i></div>';
     } else {
       h += '<p class="kcmp">기초대사량 기록이 있으면 그 대비도 같이 보여 드려요</p>';
@@ -3608,7 +3613,7 @@ function showSleepTip(el, i, px, py){
 /* 하루 섭취 칼로리(아침·점심·저녁·간식·커피의 합)를 날짜별 막대로 그려요.
    · 칼로리를 적은 날만 막대가 서요. 적지 않은 날은 0 kcal 로 치지 않고 비워 두고,
      평균도 막대가 있는 날만으로 계산해요(기록 없는 날이 평균을 끌어내리지 않게).
-   · 기준선은 그 기간 마지막 날 기준 최신 인바디 기초대사량이고, 같은 자리에 평균선을
+   · 기준선은 그 기간 마지막 날까지 인바디 기록의 기초대사량 평균이고, 같은 자리에 평균선을
      짧은 점선으로 함께 그려요. 숫자는 위의 '하루 섭취 칼로리' 카드(kcalTotals)와 같은 값을 써요. */
 var kcalChartPts = [];
 var kRange = '30d';            /* '7d' | '30d' | 'all' */
@@ -3674,13 +3679,13 @@ function kcalStepOf(maxV){
 function kcalChartCardHTML(){
   var d = kcalRangePts();
   var avg = kcalAvg(d.pts);
-  var bmr = latestBmr(d.eS);
+  var bmr = bmrBaseline(d.eS);
   var today = todayYmd();
   var todayP = null, latest = d.pts.length ? d.pts[d.pts.length-1] : null;
   d.pts.forEach(function(p){ if(p.date === today) todayP = p; });
 
   var sub = d.pts.length
-    ? ('평균 ' + fmtKcal(avg) + ' kcal · 기록 ' + d.pts.length + '일' + (bmr ? ' · 기초대사량 ' + fmtKcal(bmr.bmr) : ''))
+    ? ('평균 ' + fmtKcal(avg) + ' kcal · 기록 ' + d.pts.length + '일' + (bmr ? ' · 기초대사량 평균 ' + fmtKcal(bmr.bmr) : ''))
     : '칼로리를 적은 날이 아직 없어요';
   var badge = todayP ? ('오늘 ' + fmtKcal(todayP.total) + ' kcal')
             : (latest ? (fmtMd(latest.date) + ' ' + fmtKcal(latest.total) + ' kcal') : '기록 없음');
@@ -3696,8 +3701,8 @@ function kcalChartCardHTML(){
   h += '</div></div>';
   h += '<div class="chart" id="kcalChartBox"><svg id="kcalChartSvg" role="img" aria-label="하루 섭취 칼로리 그래프"></svg><div class="tip" id="kcalChartTip" hidden></div></div>';
   h += '<div class="chart-legend"><span class="lg"><span class="dot"></span>기초대사량 이하</span><span class="lg"><span class="dot" style="background:var(--warm)"></span>기초대사량 초과</span>';
-  h += '<span class="lg" style="margin-left:auto">'+(bmr ? '점선 기초 '+fmtKcal(bmr.bmr) : '점선 기초대사량')+'</span></div>';
-  h += '<p class="chart-note">적은 날만 막대 · 안 적은 날은 평균에서 뺐어요.<br>막대를 누르면 끼니별 칼로리가 보여요.</p>';
+  h += '<span class="lg" style="margin-left:auto">'+(bmr ? '점선 기초평균 '+fmtKcal(bmr.bmr) : '점선 기초대사량')+'</span></div>';
+  h += '<p class="chart-note">적은 날만 막대 · 안 적은 날은 평균에서 뺐어요.<br>막대를 누르면 끼니별 칼로리가 보여요.<br>점선 기초대사량은 저장된 인바디 기록의 평균이에요.</p>';
   h += '</div>';
   return h;
 }
@@ -3710,7 +3715,7 @@ function drawKcalChart(){
   var d = kcalRangePts();
   var pts = d.pts;
   var avg = kcalAvg(pts);
-  var bmrRec = latestBmr(d.eS);
+  var bmrRec = bmrBaseline(d.eS);
   var bmr = bmrRec ? bmrRec.bmr : null;
   var today = todayYmd();
   var latest = pts.length ? pts[pts.length-1] : null;
@@ -3721,7 +3726,7 @@ function drawKcalChart(){
   var sub = $('#kSub');
   if(sub){
     sub.textContent = pts.length
-      ? ('평균 ' + fmtKcal(avg) + ' kcal · 기록 ' + pts.length + '일' + (bmr ? ' · 기초대사량 ' + fmtKcal(bmr) : ''))
+      ? ('평균 ' + fmtKcal(avg) + ' kcal · 기록 ' + pts.length + '일' + (bmr ? ' · 기초대사량 평균 ' + fmtKcal(bmr) : ''))
       : '칼로리를 적은 날이 아직 없어요';
   }
   var badge = $('#kBadge');
@@ -3802,7 +3807,7 @@ function drawKcalChart(){
   if(bmr && bmr > 0 && bmr <= hi){
     var by = sy(bmr);
     g += '<line x1="'+PL+'" y1="'+by.toFixed(1)+'" x2="'+(W-PR)+'" y2="'+by.toFixed(1)+'" stroke="var(--warm)" stroke-width="1.2" stroke-dasharray="5 4" opacity=".9"/>';
-    g += '<text x="'+(W-PR)+'" y="'+(by-6).toFixed(1)+'" text-anchor="end" font-size="9" font-weight="800" fill="var(--warm)"'+halo+'>기초 '+fmtKcal(bmr)+'</text>';
+    g += '<text x="'+(W-PR)+'" y="'+(by-6).toFixed(1)+'" text-anchor="end" font-size="9" font-weight="800" fill="var(--warm)"'+halo+'>기초평균 '+fmtKcal(bmr)+'</text>';
   }
   if(avg && avg > 0 && avg <= hi){
     var ay = sy(avg);
