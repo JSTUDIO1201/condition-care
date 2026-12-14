@@ -6089,9 +6089,9 @@ if (window.__ccLocked) {
      ct   = 위 열쇠로 암호화한 값 묶음(JSON) — Web Crypto 표준이라 사파리·크롬·앱 모두 같은 방식.
      열쇠는 이 기기의 localStorage(ccv3.key)에만 둡니다. 없으면 잠금 화면만 보여 줍니다.
      옛 모양(v2 blob / data 평문)은 한 번만 읽어서 곧바로 암호문으로 바꿉니다. */
-  var CLOUD = 'https://loa-sync-default-rtdb.asia-southeast1.firebasedatabase.app/condition-test.json';
+  var CLOUD = 'https://loa-sync-default-rtdb.asia-southeast1.firebasedatabase.app/condition.json';
   var PREFIX = 'cc.';
-  var KEYSTORE = 'ccv3test.key';   /* cc. 로 시작하지 않아 동기화·백업에 실리지 않아요 */
+  var KEYSTORE = 'ccv3.key';   /* cc. 로 시작하지 않아 동기화·백업에 실리지 않아요 */
   var ITER = 100000;
   var TE = (typeof TextEncoder !== 'undefined') ? new TextEncoder() : null;
   var TD = (typeof TextDecoder !== 'undefined') ? new TextDecoder() : null;
@@ -6434,12 +6434,13 @@ if (window.__ccLocked) {
   window.__ccPull = function () { return pullOnce(false); };
   window.__ccSyncNow = function () { return pullOnce(false); };
 
-  /* 앱이 이미 열려 있는 상태(열쇠가 있는 기기)면 시작 직후 한 번 받아 와요. */
-  setTimeout(function () {
-    if (!ckey) return;
+  /* 한 번 넣은 기기면 시작할 때 열쇠를 되살려 바로 맞춰요(다시 묻지 않아요). */
+  recallKey().then(function (k) {
+    if (!k) return;
     pullOnce(false);
     openStream();
-  }, 80);
+    if (Object.keys(dirty).length) push();
+  });
 
   /* ---------- 2. 인바디 결과지 사진 자동 입력 ---------- */
   /* 숫자 뒤에 붙은 단위를 보고 항목을 가른다.
