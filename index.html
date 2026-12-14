@@ -7,13 +7,14 @@
 <meta name="theme-color" content="#F5F2EB" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
 <title>은진의 컨디션 케어</title>
-<link rel="manifest" href="manifest.json">
+<meta name="cc-build" content="2026-12-14-kcal-trend">
+<link rel="manifest" href="manifest.json?v=20261214">
 <meta name="application-name" content="은진의 컨디션 케어">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="컨디션 케어">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261214">
 <style>
 :root{
   color-scheme: light dark;
@@ -173,6 +174,11 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .wnav .mid.dmode span em{font-style:normal;color:var(--sub);font-weight:800}
 
 /* ---------- 칼로리 ---------- */
+/* ---------- 칼로리 추이 그래프 ---------- */
+.wseg.k3{grid-template-columns:repeat(3,1fr)}
+.kcalchart .tip{max-width:206px;white-space:normal;line-height:1.4}
+.kcalchart .delta{white-space:nowrap;color:var(--accent)}
+.kcalchart svg [data-action]:focus,.kcalchart svg [data-action]:focus-visible{outline:none}
 .kcalcard{position:relative;overflow:hidden}
 .kcalcard::after{content:"";position:absolute;right:-40px;bottom:-60px;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,var(--accent-soft),rgba(0,0,0,0) 70%);pointer-events:none}
 .kcalgo{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:800;color:var(--accent-ink);background:var(--accent-soft);border-radius:10px;padding:6px 10px;white-space:nowrap;flex:none}
@@ -717,7 +723,9 @@ input[type=date]{min-height:40px}
   .dash-grid .hero{grid-column:1/-1}
   .dash-grid .kcalcard{grid-column:1/-1;grid-row:2}
   .dash-grid .symcard{grid-column:1;grid-row:3;align-self:start}
-  .dash-grid .chartcard{grid-column:2;grid-row:3 / span 2;align-self:start}
+  .dash-grid .chartcard{grid-column:2;grid-row:3;align-self:start}
+  .dash-grid .kcalchart{grid-column:2;grid-row:4}
+  .dash-grid .sleepchart{grid-column:2;grid-row:5}
   .dash-grid .dashcheck{grid-column:1;grid-row:4}
   .hero{padding:20px 22px 18px}
   .hero-dose{font-size:38px}
@@ -2890,6 +2898,9 @@ function renderDash(){
   html += '<p class="chart-note" id="chartNote">인바디 체중과 기록 체중을 함께 그렸어요.<br>점을 누르면 날짜·체중, 그래프를 좌우로 밀면 기간이 움직여요.</p>';
   html += '</div>';
 
+  /* 칼로리 추이 — 체중 변화 아래 */
+  html += kcalChartCardHTML();
+
   /* 수면 시간 — 체중 변화 아래 */
   html += sleepChartCardHTML();
 
@@ -2940,7 +2951,7 @@ function renderDash(){
   html += '</div>';
 
   $('#v-dash').innerHTML = html;
-  requestAnimationFrame(function(){ drawChart(); drawSleepChart(); });
+  requestAnimationFrame(function(){ drawChart(); drawKcalChart(); drawSleepChart(); });
 }
 
 /* ================= 오늘 체크인 · 지금 시간대 영양제 ================= */
@@ -3442,7 +3453,7 @@ function sleepChartCardHTML(){
     : '컨디션 탭에서 수면 시간을 적으면 그래프가 그려져요';
   var badge = latest ? ('최근 '+latest.h.toFixed(1)+'h') : '기록 없음';
 
-  var html = '<div class="card chartcard">';
+  var html = '<div class="card chartcard sleepchart">';
   html += '<div class="card-h"><div><p class="card-t">수면 시간</p><p class="card-sub" id="sSub">'+esc(sub)+'</p></div>';
   html += '<span class="delta" id="sBadge" style="color:var(--sleep-ink);background:var(--sleep-soft)">'+esc(badge)+'</span></div>';
   html += '<div class="wcontrols" style="margin-bottom:6px"><div class="wseg" role="tablist" aria-label="수면 그래프 기간">';
@@ -3585,6 +3596,271 @@ function showSleepTip(el, i, px, py){
   if(p.nap > 0) detail += ' (밤 '+p.night.toFixed(1)+' · 낮잠 '+p.nap.toFixed(1)+')';
   if(p.quality) detail += ' · '+p.quality;
   tip.innerHTML = '<b>'+esc(fmtKo(p.date))+'</b><span>'+esc(detail)+'</span>';
+  tip.hidden = false;
+  var tw = tip.offsetWidth, th = tip.offsetHeight;
+  var left = Math.min(Math.max(px - tw/2, 2), box.clientWidth - tw - 2);
+  var top = Math.max(py - th - 12, 2);
+  tip.style.left = left+'px';
+  tip.style.top = top+'px';
+}
+
+/* ================= 칼로리 추이 ================= */
+/* 하루 섭취 칼로리(아침·점심·저녁·간식·커피의 합)를 날짜별 막대로 그려요.
+   · 칼로리를 적은 날만 막대가 서요. 적지 않은 날은 0 kcal 로 치지 않고 비워 두고,
+     평균도 막대가 있는 날만으로 계산해요(기록 없는 날이 평균을 끌어내리지 않게).
+   · 기준선은 그 기간 마지막 날 기준 최신 인바디 기초대사량이고, 같은 자리에 평균선을
+     짧은 점선으로 함께 그려요. 숫자는 위의 '하루 섭취 칼로리' 카드(kcalTotals)와 같은 값을 써요. */
+var kcalChartPts = [];
+var kRange = '30d';            /* '7d' | '30d' | 'all' */
+try{
+  var _kr = sessionStorage.getItem('cc.krange');
+  if(_kr==='7d' || _kr==='30d' || _kr==='all') kRange = _kr;
+}catch(e){}
+
+/* 그날 칼로리 칸을 실제로 적었는지 — 칼로리 기능 전 날의 일기 문장까지
+   추정 칼로리로 바꿔 그래프에 올리지 않으려고 따로 확인해요. */
+function kcalLoggedDay(date){
+  var o = getLog(date);
+  if(!o) return false;
+  var hit = false;
+  ['m','l','e'].forEach(function(slot){
+    var s = (o[slot] && typeof o[slot]==='object') ? o[slot] : {};
+    if(parseKcalVal(s.kcal) != null) hit = true;
+  });
+  if(!hit) snackList(o).forEach(function(x){ if(parseKcalVal(x.kcal) != null) hit = true; });
+  if(!hit) coffeeList(o).forEach(function(x){
+    if(parseKcalVal(x.kcal) != null) hit = true;
+    else if(String(x.menu||'').trim() && coffeeKcalOf(x)) hit = true;
+  });
+  return hit;
+}
+function kcalSeries(){
+  var out = [];
+  allLogDates().forEach(function(d){
+    if(d < START_DATE) return;
+    if(!kcalLoggedDay(d)) return;
+    var t = kcalTotals(d);
+    if(t.total == null || t.total <= 0) return;
+    out.push({ date:d, total:t.total, parts:t.parts });
+  });
+  return out;
+}
+/* 기간과 그 안의 막대 — sS·eS(기간 첫날·마지막날)는 가로축 날짜를 세는 데 써요.
+   7일·30일 보기는 '오늘부터 N일'이되, 첫 기록이 그보다 늦으면 첫 기록부터 그려요. */
+function kcalRangePts(){
+  var all = kcalSeries();
+  var end = parseYmd(todayYmd()), start;
+  if(kRange === 'all'){
+    start = all.length ? parseYmd(all[0].date) : addDays(end, -6);
+  } else {
+    start = addDays(end, -((kRange === '7d' ? 7 : 30) - 1));
+    if(all.length && parseYmd(all[0].date) > start) start = parseYmd(all[0].date);
+  }
+  if(start > end) start = end;
+  var sS = ymd(start), eS = ymd(end);
+  return { all:all, pts:all.filter(function(p){ return p.date >= sS && p.date <= eS; }), sS:sS, eS:eS };
+}
+function kcalAvg(pts){
+  if(!pts.length) return null;
+  var s = 0;
+  pts.forEach(function(p){ s += p.total; });
+  return Math.round(s / pts.length);
+}
+function kcalStepOf(maxV){
+  var c = [100, 200, 250, 500, 1000];
+  for(var i=0; i<c.length; i++){ if(maxV / c[i] <= 4) return c[i]; }
+  return 1000;
+}
+function kcalChartCardHTML(){
+  var d = kcalRangePts();
+  var avg = kcalAvg(d.pts);
+  var bmr = latestBmr(d.eS);
+  var today = todayYmd();
+  var todayP = null, latest = d.pts.length ? d.pts[d.pts.length-1] : null;
+  d.pts.forEach(function(p){ if(p.date === today) todayP = p; });
+
+  var sub = d.pts.length
+    ? ('평균 ' + fmtKcal(avg) + ' kcal · 기록 ' + d.pts.length + '일' + (bmr ? ' · 기초대사량 ' + fmtKcal(bmr.bmr) : ''))
+    : '칼로리를 적은 날이 아직 없어요';
+  var badge = todayP ? ('오늘 ' + fmtKcal(todayP.total) + ' kcal')
+            : (latest ? (fmtMd(latest.date) + ' ' + fmtKcal(latest.total) + ' kcal') : '기록 없음');
+
+  var h = '<div class="card chartcard kcalchart">';
+  h += '<div class="card-h"><div><p class="card-t">칼로리 추이</p><p class="card-sub" id="kSub">'+esc(sub)+'</p></div>';
+  h += '<span class="delta" id="kBadge">'+esc(badge)+'</span></div>';
+  h += '<div class="wcontrols" style="margin-bottom:6px"><div class="wseg k3" role="tablist" aria-label="칼로리 그래프 기간">';
+  [['7d','7일'],['30d','30일'],['all','전체']].forEach(function(p){
+    var on = (kRange === p[0]);
+    h += '<button type="button"'+(on?' class="on"':'')+' data-action="krange" data-range="'+p[0]+'" role="tab" aria-selected="'+(on?'true':'false')+'">'+p[1]+'</button>';
+  });
+  h += '</div></div>';
+  h += '<div class="chart" id="kcalChartBox"><svg id="kcalChartSvg" role="img" aria-label="하루 섭취 칼로리 그래프"></svg><div class="tip" id="kcalChartTip" hidden></div></div>';
+  h += '<div class="chart-legend"><span class="lg"><span class="dot"></span>기초대사량 이하</span><span class="lg"><span class="dot" style="background:var(--warm)"></span>기초대사량 초과</span>';
+  h += '<span class="lg" style="margin-left:auto">'+(bmr ? '점선 기초 '+fmtKcal(bmr.bmr) : '점선 기초대사량')+'</span></div>';
+  h += '<p class="chart-note">적은 날만 막대 · 안 적은 날은 평균에서 뺐어요.<br>막대를 누르면 끼니별 칼로리가 보여요.</p>';
+  h += '</div>';
+  return h;
+}
+function drawKcalChart(){
+  var box = $('#kcalChartBox'), svg = $('#kcalChartSvg');
+  if(!box || !svg) return;
+  var W = box.clientWidth, H = box.clientHeight;
+  if(W < 60 || H < 60) return;
+
+  var d = kcalRangePts();
+  var pts = d.pts;
+  var avg = kcalAvg(pts);
+  var bmrRec = latestBmr(d.eS);
+  var bmr = bmrRec ? bmrRec.bmr : null;
+  var today = todayYmd();
+  var latest = pts.length ? pts[pts.length-1] : null;
+  var todayP = null;
+  pts.forEach(function(p){ if(p.date === today) todayP = p; });
+
+  kcalChartPts = pts;
+  var sub = $('#kSub');
+  if(sub){
+    sub.textContent = pts.length
+      ? ('평균 ' + fmtKcal(avg) + ' kcal · 기록 ' + pts.length + '일' + (bmr ? ' · 기초대사량 ' + fmtKcal(bmr) : ''))
+      : '칼로리를 적은 날이 아직 없어요';
+  }
+  var badge = $('#kBadge');
+  if(badge){
+    badge.textContent = todayP ? ('오늘 ' + fmtKcal(todayP.total) + ' kcal')
+      : (latest ? (fmtMd(latest.date) + ' ' + fmtKcal(latest.total) + ' kcal') : '기록 없음');
+  }
+  $$('[data-action="krange"]').forEach(function(b){
+    var on = b.dataset.range === kRange;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on?'true':'false');
+  });
+
+  var PL = 38, PR = 14, PT = 22, PB = 22;
+  var iw = W - PL - PR, ih = H - PT - PB;
+  var g = '';
+
+  if(!pts.length){
+    g += '<text x="'+(W/2)+'" y="'+(H/2-4)+'" text-anchor="middle" font-size="12" font-weight="800" fill="var(--muted)">이 기간에 적은 칼로리가 없어요</text>';
+    g += '<text x="'+(W/2)+'" y="'+(H/2+14)+'" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--muted)">아침·점심·저녁에 먹은 것을 적으면 막대가 서요</text>';
+    svg.setAttribute('viewBox','0 0 '+W+' '+H);
+    svg.setAttribute('width', W);
+    svg.setAttribute('height', H);
+    svg.innerHTML = g;
+    var tip0 = $('#kcalChartTip');
+    if(tip0) tip0.hidden = true;
+    return;
+  }
+
+  var sD = parseYmd(d.sS), eD = parseYmd(d.eS);
+  var nDays = daysBetween(sD, eD) + 1;
+  if(nDays < 1) nDays = 1;
+  var slotW = iw / nDays;
+  var barW = Math.max(3, Math.min(18, slotW * 0.62));
+
+  var map = {};
+  pts.forEach(function(p){ map[p.date] = p; });
+
+  var vals = pts.map(function(p){ return p.total; });
+  var maxV = Math.max.apply(null, vals.concat([bmr || 0, 1]));
+  var step = kcalStepOf(maxV);
+  var hi = Math.ceil(maxV / step) * step;
+  if(hi <= 0) hi = step;
+  function sy(v){ return PT + (hi - v) / hi * ih; }
+  var baseY = sy(0);
+
+  /* 가로 격자 + 눈금 */
+  for(var val=0; val<=hi+0.001; val+=step){
+    var gy = sy(val);
+    g += '<line x1="'+PL+'" y1="'+gy.toFixed(1)+'" x2="'+(W-PR)+'" y2="'+gy.toFixed(1)+'" stroke="var(--line)" stroke-width="1" stroke-dasharray="'+(val===0?'0':'3 4')+'"/>';
+    g += '<text x="'+(PL-7)+'" y="'+(gy+3.4).toFixed(1)+'" text-anchor="end" font-size="9.5" font-weight="700" fill="var(--muted)">'+fmtKcal(val)+'</text>';
+  }
+
+  /* 막대 — 기초대사량을 넘은 날은 따뜻한 색, 그 아래는 기본 색 */
+  var hits = [], bars = [];
+  for(var i=0; i<nDays; i++){
+    var dayD = addDays(sD, i);
+    var day = ymd(dayD);
+    var p = map[day];
+    if(!p) continue;
+    var cx = PL + (i + 0.5) * slotW;
+    var y = sy(p.total);
+    var hgt = Math.max(2, baseY - y);
+    var over = !!(bmr && p.total > bmr);
+    var isToday = (day === today);
+    var rr = Math.min(4, barW / 2, hgt / 2);
+    var fill = over ? 'var(--warm)' : 'var(--accent)';
+    g += '<rect x="'+(cx - barW/2).toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+barW.toFixed(1)+'" height="'+hgt.toFixed(1)+'" rx="'+rr.toFixed(1)+'" fill="'+fill+'" opacity="'+(isToday?'1':'.88')+'"/>';
+    var hw = Math.max(6, slotW);
+    g += '<rect x="'+(cx - hw/2).toFixed(1)+'" y="'+PT+'" width="'+hw.toFixed(1)+'" height="'+(baseY - PT).toFixed(1)+'" fill="transparent" data-action="kpoint" data-i="'+hits.length+'" data-px="'+cx.toFixed(1)+'" data-py="'+y.toFixed(1)+'" tabindex="0" role="button" aria-label="'+esc(fmtKo(day))+' '+fmtKcal(p.total)+'킬로칼로리"/>';
+    hits.push(p);
+    bars.push({ p:p, cx:cx, y:y, isToday:isToday });
+  }
+  kcalChartPts = hits;
+
+  /* 기준선 — 막대 위에 그려야 가려지지 않아요. 글자에는 카드색 테두리를 둘러 읽히게. */
+  var halo = ' stroke="var(--card)" stroke-width="2.6" paint-order="stroke"';
+  if(bmr && bmr > 0 && bmr <= hi){
+    var by = sy(bmr);
+    g += '<line x1="'+PL+'" y1="'+by.toFixed(1)+'" x2="'+(W-PR)+'" y2="'+by.toFixed(1)+'" stroke="var(--warm)" stroke-width="1.2" stroke-dasharray="5 4" opacity=".9"/>';
+    g += '<text x="'+(W-PR)+'" y="'+(by-6).toFixed(1)+'" text-anchor="end" font-size="9" font-weight="800" fill="var(--warm)"'+halo+'>기초 '+fmtKcal(bmr)+'</text>';
+  }
+  if(avg && avg > 0 && avg <= hi){
+    var ay = sy(avg);
+    g += '<line x1="'+PL+'" y1="'+ay.toFixed(1)+'" x2="'+(W-PR)+'" y2="'+ay.toFixed(1)+'" stroke="var(--accent)" stroke-width="1.1" stroke-dasharray="2 5" opacity=".85"/>';
+    g += '<text x="'+(PL+4)+'" y="'+(ay-5).toFixed(1)+'" font-size="9" font-weight="800" fill="var(--accent-ink)"'+halo+'>평균 '+fmtKcal(avg)+'</text>';
+  }
+
+  /* 값 이름표 — 최근 막대는 늘, 7일처럼 넉넉할 때는 모두 */
+  var many = (bars.length <= 7 && slotW >= 26);
+  bars.forEach(function(b, i){
+    var last = (i === bars.length - 1);
+    if(!last && !many) return;
+    var tx = Math.min(Math.max(b.cx, PL + 16), W - PR - 16);
+    g += '<text x="'+tx.toFixed(1)+'" y="'+Math.max(12, b.y - 6).toFixed(1)+'" text-anchor="middle" font-size="'+(many ? 9.5 : 10.5)+'" font-weight="800" fill="'+(b.isToday?'var(--accent-ink)':'var(--sub)')+'"'+halo+'>'+fmtKcal(b.p.total)+'</text>';
+  });
+
+  /* 가로축 날짜 — 7일은 요일, 30일은 5일 간격, 그보다 길면 달 이름 */
+  var lastX = -999;
+  for(var j=0; j<nDays; j++){
+    var dd = addDays(sD, j);
+    var show = false, lab = '';
+    if(nDays <= 7){ show = true; lab = DOW[dd.getDay()]; }
+    else if(nDays <= 35){
+      if(j === 0 || j === nDays-1 || dd.getDate() % 5 === 0){ show = true; lab = fmtMd(ymd(dd)); }
+    } else {
+      if(dd.getDate() === 1 || j === 0){ show = true; lab = (dd.getMonth()+1)+'월'; }
+    }
+    if(!show) continue;
+    var x = PL + (j + 0.5) * slotW;
+    if(x < PL - 2 || x > W - PR + 2) continue;
+    if(x - lastX < 26) continue;
+    if(x < PL + 8) x = PL + 8;
+    if(x > W - PR - 8) x = W - PR - 8;
+    var isT = (ymd(dd) === today);
+    g += '<text x="'+x.toFixed(1)+'" y="'+(H-5)+'" text-anchor="middle" font-size="9.5" font-weight="'+(isT?'900':'700')+'" fill="'+(isT?'var(--accent)':'var(--muted)')+'">'+esc(lab)+'</text>';
+    lastX = x;
+  }
+
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);
+  svg.setAttribute('width', W);
+  svg.setAttribute('height', H);
+  svg.innerHTML = g;
+  var tip = $('#kcalChartTip');
+  if(tip) tip.hidden = true;
+}
+function showKcalTip(el, i, px, py){
+  var box = $('#kcalChartBox');
+  var tip = $('#kcalChartTip');
+  if(!box || !tip) return;
+  var p = kcalChartPts[Number(i)];
+  if(!p) return;
+  var bits = [];
+  [['m','아침'],['l','점심'],['e','저녁'],['s','간식'],['c','커피']].forEach(function(nm){
+    var v = p.parts ? p.parts[nm[0]] : null;
+    if(v != null && v > 0) bits.push(nm[1] + ' ' + fmtKcal(v));
+  });
+  tip.innerHTML = '<b>'+esc(fmtKo(p.date))+'</b><span>'+fmtKcal(p.total)+' kcal</span>'
+    + (bits.length ? '<span style="font-size:11px;font-weight:700;opacity:.85">'+esc(bits.join(' · '))+'</span>' : '');
   tip.hidden = false;
   var tw = tip.offsetWidth, th = tip.offsetHeight;
   var left = Math.min(Math.max(px - tw/2, 2), box.clientWidth - tw - 2);
@@ -4923,6 +5199,7 @@ document.addEventListener('click', function(e){
   var el = e.target.closest('[data-action]');
   if(!el){
     var tip = $('#chartTip'); if(tip) tip.hidden = true;
+    var ktip = $('#kcalChartTip'); if(ktip) ktip.hidden = true;
     var ibtip = $('#ibTip'); if(ibtip) ibtip.hidden = true;
     if(e.target && e.target.id === 'lightbox') closeLightbox();
     return;
@@ -4933,6 +5210,16 @@ document.addEventListener('click', function(e){
 
   if(a==='point'){ showTip(el, el.dataset.i, parseFloat(el.dataset.px), parseFloat(el.dataset.py)); return; }
   if(a==='spoint'){ showSleepTip(el, el.dataset.i, parseFloat(el.dataset.px), parseFloat(el.dataset.py)); return; }
+  if(a==='kpoint'){ showKcalTip(el, el.dataset.i, parseFloat(el.dataset.px), parseFloat(el.dataset.py)); return; }
+  if(a==='krange'){
+    var kr5 = el.dataset.range;
+    if(kr5==='7d' || kr5==='30d' || kr5==='all'){
+      kRange = kr5;
+      try{ sessionStorage.setItem('cc.krange', kRange); }catch(e){}
+      drawKcalChart();
+    }
+    return;
+  }
   if(a==='srange'){
     var sr5 = el.dataset.range;
     if(sr5==='7d' || sr5==='14d' || sr5==='all'){
@@ -5639,7 +5926,7 @@ var rT = null;
 window.addEventListener('resize', function(){
   if(rT) clearTimeout(rT);
   rT = setTimeout(function(){
-    if(currentTab==='dash'){ drawChart(); drawSleepChart(); }
+    if(currentTab==='dash'){ drawChart(); drawKcalChart(); drawSleepChart(); }
     else if(currentTab==='inbody') drawInbodyChart();
   }, 160);
 });
