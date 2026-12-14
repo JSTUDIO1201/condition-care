@@ -18,6 +18,7 @@
       <button type="button" class="cc-pin-b go" id="ccPinGo">열기</button>
     </div>
   </div>
+</div>
 <script>
 (function () {
   'use strict';
@@ -137,6 +138,7 @@
     return resp(null);
   };
 
+  window.W = W;
   window.__MT = { W: W, LS: LS, PIN: PIN, MODE: MODE, uploads: uploads,
     remote: function () { return REMOTE; },
     backendKey: function () { return sessionStorage.getItem(KEY_STORE); } };
