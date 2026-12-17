@@ -7,14 +7,16 @@
 <meta name="theme-color" content="#F5F2EB" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
 <title>은진의 컨디션 케어</title>
-<meta name="cc-build" content="2026-12-14-lock-enc">
-<link rel="manifest" href="manifest.json?v=20261214">
+<meta name="cc-build" content="2026-12-17-icon">
+<link rel="manifest" href="manifest.json?v=20261217">
 <meta name="application-name" content="은진의 컨디션 케어">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="컨디션 케어">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261214">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261217">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=20261217">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=20261217">
 <script>
 /* 이 기기에 잠금 열쇠가 있는지 먼저 봐요. 없으면 앱 화면을 그리지 않고 잠금 화면만 보여 줍니다.
    (열쇠 = localStorage 의 ccv3.key — 비밀번호로 만든 AES 열쇠. 이 기기 밖으로 나가지 않아요.) */
@@ -90,6 +92,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
   width:34px;height:34px;flex:none;border-radius:11px;display:grid;place-items:center;font-size:17px;
   background:linear-gradient(150deg,var(--hero2),var(--hero3));box-shadow:0 6px 14px -8px var(--hero2);
 }
+img.hd-logo{background:none;object-fit:cover;box-shadow:0 4px 12px -8px rgba(52,84,70,.55)}
 .hd-txt{flex:1;min-width:0}
 .hd-txt h1{font-size:14.5px;font-weight:800;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hd-txt p{font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
@@ -784,7 +787,9 @@ html[data-cc-lock] body>nav.tabbar{display:none!important}
 .cc-lock-logo{
   width:54px;height:54px;margin:0 auto 12px;border-radius:18px;display:flex;align-items:center;
   justify-content:center;font-size:27px;line-height:1;background:var(--accent-soft);border:1px solid var(--line);
+  overflow:hidden;
 }
+.cc-lock-logo img{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit}
 .cc-lock-box h2{margin:0;font-size:20px;letter-spacing:-.02em;color:var(--ink)}
 .cc-lock-sub{margin:6px 0 18px;font-size:13px;color:var(--sub)}
 .cc-lock-field{position:relative;display:block}
@@ -817,7 +822,7 @@ html[data-cc-lock] body>nav.tabbar{display:none!important}
 
 <div class="cc-lock" id="ccLock" hidden>
   <form class="cc-lock-box" id="ccLockForm" autocomplete="off" novalidate>
-    <div class="cc-lock-logo" aria-hidden="true">🌿</div>
+    <div class="cc-lock-logo" aria-hidden="true"><img src="icon-192.png?v=20261217" alt=""></div>
     <h2>컨디션 케어</h2>
     <p class="cc-lock-sub">비밀번호를 넣으면 열려요</p>
     <label class="cc-lock-field">
@@ -832,7 +837,7 @@ html[data-cc-lock] body>nav.tabbar{display:none!important}
 
 <header class="hd">
   <div class="hd-in">
-    <span class="hd-logo">🌿</span>
+    <img class="hd-logo" src="icon-192.png?v=20261217" alt="" width="34" height="34" decoding="async">
     <div class="hd-txt">
       <h1>컨디션 케어</h1>
       <p id="hdsub">컨디션 케어</p>
