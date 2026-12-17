@@ -1451,7 +1451,7 @@ function doseForDate(date){
 }
 /* 케어 예정일 — 요일이 바뀌는 구간은 날짜로 직접 적어 두고, 마지막 날짜 뒤로는
    다시 7일 간격으로 이어져요. 비어 있으면 예전처럼 '정한 요일' 기준이에요. */
-var CARE_PLAN = [];
+var CARE_PLAN = ['2026-12-20', '2026-12-29', '2027-01-08'];
 
 /* 그날(t0) 20시를 기준으로 다음 케어 예정일을 찾아요. after 는 20시가 지났는지. */
 function shotFrom(t0, after){
@@ -1511,7 +1511,7 @@ function carePlanNote(){
 
 /* 병원 다음 방문 — '마지막 방문 + 28일' 대신, 미리 잡아 둔 방문일을 그날까지 보여 줘요.
    그 날짜가 지나거나 그날 이후 방문 기록이 들어오면 다시 +28일 계산으로 돌아가요. */
-var HOSPITAL_PLAN = '';
+var HOSPITAL_PLAN = '2027-01-08';
 
 function nextVisitFrom(visits, t0){
   if(!visits.length) return null;
