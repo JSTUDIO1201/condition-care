@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#F5F2EB" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
 <title>은진의 컨디션 케어</title>
-<meta name="cc-build" content="2026-12-17-icon">
+<meta name="cc-build" content="2026-12-19-oz-ml">
 <link rel="manifest" href="manifest.json?v=20261217">
 <meta name="application-name" content="은진의 컨디션 케어">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -530,7 +530,7 @@ input[type=date]{min-height:40px}
 .acc.open .acc-head{border-bottom-color:transparent}
 
 /* ---------- 간식 여러 개 ---------- */
-.snackitem{display:grid;gap:7px;background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:9px 10px}
+.snackitem{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:9px 10px}
 .snackitem+.snackitem{margin-top:8px}
 .snacktop{display:flex;align-items:center;gap:6px}
 .snackno{flex:none;width:20px;height:20px;border-radius:7px;display:grid;place-items:center;font-size:10px;font-weight:800;color:var(--accent-ink);background:var(--accent-soft)}
@@ -562,8 +562,9 @@ input[type=date]{min-height:40px}
 .cafesel.empty{color:var(--muted)}
 .cafewrap::after{content:"▾";position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:9px;color:var(--muted);pointer-events:none}
 .sizeseg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;width:100%;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:3px}
-.sizeseg .seg-btn{text-align:center;padding:7px 2px;font-size:11.5px;line-height:1.15;border-radius:9px;min-width:0}
-.sizeseg .seg-btn .szh{display:block;font-size:8.5px;font-weight:700;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sizeseg .seg-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;padding:7px 2px;font-size:12.5px;line-height:1.15;border-radius:9px;min-width:0}
+.sizeseg .seg-btn .szmain{display:block;max-width:100%;font-size:12.5px;font-weight:800;line-height:1.15;letter-spacing:-.02em;color:inherit;white-space:normal;overflow-wrap:normal;word-break:keep-all}
+.sizeseg .seg-btn .szh{display:block;font-size:8.5px;font-weight:700;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sizeseg .seg-btn.on .szh{color:var(--accent-ink)}
 .coffeechips .medchip{background:var(--card)}
 .coffeetools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
@@ -1183,13 +1184,14 @@ function saveMeds(date, list){
    · start·end : 24시간제 다이얼로 고른 마신 시간 (끝은 비워 둘 수 있어요)
    · cafe      : 스타벅스 · 매머드 · 메가커피 · 빽다방 · 그 외
    · cafeName  : '그 외'일 때 직접 적은 커피집 이름
-   · size      : 기본(Tall·M) · 라지(Grande·L) · 벤티(Venti·메가 XL)
+   · size      : 기본(12oz·355ml) · 라지(16oz·473ml) · 벤티(20~24oz·591~710ml)
+                 — 저장값은 '기본'·'라지'·'벤티' 그대로, 화면에는 oz(ml)로 보여 줘요
    · kcal      : 메뉴 사전 값 × 사이즈로 자동 계산, 직접 고칠 수도 있어요 */
 var CAFE_OPTIONS = ['스타벅스','매머드','메가커피','빽다방','그 외'];
 var COFFEE_SIZES = [
-  { v:'기본', h:'Tall · M', f:1 },
-  { v:'라지', h:'Grande · L', f:1.45 },
-  { v:'벤티', h:'Venti · 메가 XL', f:1.9 }
+  { v:'기본', oz:'12oz (355ml)', h:'S·M·Tall', f:1 },
+  { v:'라지', oz:'16oz (473ml)', h:'L·G·Grande', f:1.45 },
+  { v:'벤티', oz:'20~24oz (591~710ml)', h:'V·XL·메가', f:1.9 }
 ];
 var COFFEE_MENUS = ['아메리카노','아이스 아메리카노','카페라떼','바닐라라떼','카푸치노','콜드브루','돌체라떼','흑당라떼','초코라떼','녹차라떼'];
 function coffeeBlank(){ return { start:'', end:'', cafe:'', cafeName:'', size:'', menu:'', kcal:'', kcalAuto:true }; }
@@ -1231,7 +1233,7 @@ function coffeeSizeInfo(v){
 }
 function coffeeSizeText(v){
   var s = coffeeSizeInfo(v);
-  return s ? (s.v + '(' + s.h + ')') : '';
+  return s ? s.oz : '';
 }
 function coffeeCafeText(x){
   x = x || {};
@@ -1282,7 +1284,7 @@ function coffeeRowText(x){
   x = x || {};
   var bits = [];
   var c = coffeeCafeText(x); if(c) bits.push(c);
-  if(String(x.size||'').trim()) bits.push(String(x.size));
+  var sv = String(x.size||'').trim(); if(sv) bits.push(coffeeSizeText(sv) || sv);
   var m = String(x.menu||'').trim(); if(m) bits.push(m);
   var v = parseKcalVal(x.kcal); if(v != null) bits.push(fmtKcal(v) + 'kcal');
   return bits.join(' · ');
@@ -4971,7 +4973,7 @@ function coffeeSizeHTML(date, i, x){
   var h = '<div class="sizeseg seggroup" data-date="' + esc(date) + '" data-i="' + i + '">';
   COFFEE_SIZES.forEach(function(s){
     var on = (cur === s.v);
-    h += '<button type="button" class="seg-btn' + (on ? ' on' : '') + '" data-action="coffee-size" data-date="' + esc(date) + '" data-i="' + i + '" data-val="' + esc(s.v) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(s.v) + '<span class="szh">' + esc(s.h) + '</span></button>';
+    h += '<button type="button" class="seg-btn' + (on ? ' on' : '') + '" data-action="coffee-size" data-date="' + esc(date) + '" data-i="' + i + '" data-val="' + esc(s.v) + '" aria-pressed="' + (on ? 'true' : 'false') + '"><span class="szmain">' + esc(s.oz) + '</span><span class="szh">' + esc(s.h) + '</span></button>';
   });
   return h + '</div>';
 }
