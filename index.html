@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#F5F2EB" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
 <title>은진의 컨디션 케어</title>
-<meta name="cc-build" content="2026-12-19-oz-ml">
+<meta name="cc-build" content="2026-12-21-spacing-pill">
 <link rel="manifest" href="manifest.json?v=20261217">
 <meta name="application-name" content="은진의 컨디션 케어">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -64,13 +64,13 @@
 }
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
-html{-webkit-text-size-adjust:100%;background:var(--bg)}
+html{-webkit-text-size-adjust:100%;background:var(--bg);overscroll-behavior:none}
 body{
   margin:0;background:var(--bg);color:var(--ink);
   font-family:'Pretendard',-apple-system,BlinkMacSystemFont,system-ui,'Apple SD Gothic Neo',sans-serif;
   font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;
   padding-bottom:calc(94px + env(safe-area-inset-bottom));
-  min-height:100vh;overflow-wrap:anywhere;
+  min-height:100vh;overflow-wrap:anywhere;overscroll-behavior-y:none;
 }
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
 input,select,textarea{font:inherit;color:inherit;background:none;border:0}
@@ -852,6 +852,60 @@ html[data-cc-lock] body>nav.tabbar{display:none!important}
   .cc-lock{background:radial-gradient(120% 70% at 50% 0%,#14302A 0%,var(--bg) 60%,var(--bg) 100%)}
   .cc-lock-btn{color:#06231E}
 }
+/* ---------- 모바일 입력 16px · 터치 영역 44px ---------- */
+@media (max-width:720px){
+  .input,.area,.cafesel,select,textarea,input[type=text],input[type=number],input[type=date],input[type=password]{font-size:16px}
+  .coffeeitem .input,.snackitem .input,.snackitem .area{font-size:16px}
+}
+@media (pointer:coarse){
+  .tab{min-height:48px}
+  .btn,.seg-btn,.chip,.medchip,.tag,.acc-head,.tf,.qopen,.ev,.navbtn,.wnav .mv,.napchk,.vtg{min-height:44px}
+  .snackdel,.sheet-h .x,.lbx{min-width:44px;min-height:44px}
+}
+
+/* ---------- 떠 있는 하단 탭바 (2026-12-21) ----------
+   아래 끝에 붙어 있던 탭바를 화면 밖으로 12px + safe-area 만큼 띄워 둥근 알약 모양으로 띄워요.
+   넓은 화면(@media min-width:820px)은 원래부터 떠 있는 알약이라 좁은 화면에만 적용해요. */
+.tab{border-radius:16px}
+.tab.on{background:var(--accent-soft)}
+@media (max-width:819.98px){
+  body{padding-bottom:calc(116px + env(safe-area-inset-bottom, 0px))}
+  .tabbar{
+    left:10px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom, 0px));
+    border-top:0;border:1px solid var(--line);border-radius:24px;
+    padding:6px 6px;overflow:hidden;
+    box-shadow:0 14px 30px -14px rgba(30,24,14,.42), 0 2px 8px rgba(30,24,14,.08);
+  }
+  .tab{min-height:48px;padding:6px 1px;color:var(--sub)}
+  .tab.on{color:var(--accent-ink)}
+  .toast{bottom:calc(110px + env(safe-area-inset-bottom, 0px))}
+}
+@media (max-width:819.98px) and (prefers-color-scheme:dark){
+  .tabbar{box-shadow:0 16px 34px -12px rgba(0,0,0,.9), 0 2px 8px rgba(0,0,0,.5)}
+}
+
+/* ---------- 카드 사이 여유 간격 (2026-12-21) ---------- */
+@media (max-width:819.98px){
+  .shot-grid,.ib-grid{display:flex;flex-direction:column;gap:18px;min-width:0}
+  .dash-grid,.stack,.log-grid,.log-main,.log-side,.rules-grid{gap:18px}
+}
+@media (min-width:820px){
+  .shot-grid,.log-grid,.ib-grid{gap:18px}
+  .dash-grid,.stack,.log-main,.log-side,.rules-grid{gap:18px}
+}
+:root{
+  --care-line:#DCD1BE;
+  --care-sh:0 1px 2px rgba(40,32,20,.07), 0 16px 32px -24px rgba(40,32,20,.62);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --care-line:#3B342C;
+    --care-sh:0 1px 2px rgba(0,0,0,.5), 0 18px 36px -22px rgba(0,0,0,1);
+  }
+}
+#v-shot .shot-grid > .card{border-color:var(--care-line);box-shadow:var(--care-sh)}
+#v-shot .shot-grid > .cta:not(.done){border-color:var(--warm-line);box-shadow:var(--care-sh)}
+#v-shot .shot-grid > .cta.done{border-color:var(--care-line);box-shadow:var(--care-sh)}
 </style>
 </head>
 <body>
