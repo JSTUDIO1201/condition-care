@@ -64,13 +64,13 @@
 }
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
-html{-webkit-text-size-adjust:100%;background:var(--bg);overscroll-behavior:none}
+html{-webkit-text-size-adjust:100%;background:var(--bg);overscroll-behavior:none;overscroll-behavior-y:none}
 body{
   margin:0;background:var(--bg);color:var(--ink);
   font-family:'Pretendard',-apple-system,BlinkMacSystemFont,system-ui,'Apple SD Gothic Neo',sans-serif;
   font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;
   padding-bottom:calc(94px + env(safe-area-inset-bottom));
-  min-height:100vh;overflow-wrap:anywhere;overscroll-behavior-y:none;
+  min-height:100vh;overflow-wrap:anywhere;overscroll-behavior:none;overscroll-behavior-y:none;
 }
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
 input,select,textarea{font:inherit;color:inherit;background:none;border:0}
@@ -102,7 +102,7 @@ img.hd-logo{background:none;object-fit:cover;box-shadow:0 0 0 1px rgba(52,84,70,
 }
 
 /* ---------- layout ---------- */
-.wrap{max-width:1180px;margin:0 auto;padding:14px 14px 8px}
+.wrap{max-width:1180px;margin:0 auto;padding:14px 14px 8px;overscroll-behavior-y:contain}
 .view{display:block}
 .stack{display:flex;flex-direction:column;gap:13px;min-width:0}
 .dash-grid{display:flex;flex-direction:column;gap:13px;min-width:0}
